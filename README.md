@@ -1,9 +1,19 @@
-# Freeside Admin
+# Freeside Admin 0.2.0
 
-Version 0.1.0 — standalone UI prototype. Demonstration data only; no production database access or mutations.
+Development-only read-only integration with installed Freeside Perl modules and PostgreSQL. No schema migrations. Existing Freeside remains unchanged.
 
-Clone into /var/www/html/freeside-admin. Before cloning, configure Apache to deny the entire checkout and expose only public/ via a dedicated virtual host or Alias. See apache/freeside-admin.conf. For local preview: cd public && python3 -m http.server 8080 --bind 127.0.0.1
+## Install / upgrade
 
-The interface is intentionally dependency-free for this first iteration. Future releases will add a Perl/Mojolicious adapter to installed FS::* modules, authenticated employee context, agent restrictions, and read-only customer queries before enabling writes.
+Checkout at /var/www/html/freeside-admin. Protect the entire checkout from Apache direct access. Run git pull --ff-only and sudo sh bin/install.sh. Replace the old Alias configuration with apache/freeside-admin.conf inside the HTTPS virtual host, then apache2ctl configtest and systemctl reload apache2. Open /admin/. The service runs as freeside on loopback port 3100. Do not expose that port or proxy over plain HTTP.
 
-Do not use this prototype for real customer information.
+Authentication uses HTTP Basic with existing Freeside credentials, checked on every API request using FS::Auth. Browser caches credentials; close the browser session to sign out (browser dependent). No SSO, MFA or application rate limiter yet. Restrict the development vhost to trusted users/networks. External authentication modules are untested. View customer and agent restrictions are checked server-side. No customer data is embedded in static assets.
+
+The adapter uses FS::UID configuration discovery and native balance/status methods. PostgreSQL session read-only mode is set after Freeside initialization; use a database role with SELECT-only grants for stronger enforcement where compatible. Dashboard sums positive balances using Freeside balance_sql; individual balances use balance(). Reconcile these against legacy reports. Customer search is paginated. Dedicated billing, service and operations pages are placeholders.
+
+## Diagnostics
+
+systemctl status freeside-admin
+journalctl -u freeside-admin -n 100 --no-pager
+sudo -u freeside perl -Ilib -c script/freeside-admin
+
+Integration has not been runtime-tested on a Freeside host. Verify authentication, disabled employees, restricted agents, direct customer URLs, balance accuracy, and database read-only behavior before any production use.
