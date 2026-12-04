@@ -5,7 +5,6 @@ use MIME::Base64 qw(decode_base64);
 use FS::UID qw(preuser_setup dbh);
 use FS::Record qw(qsearchs);
 use FS::CurrentUser;
-use FS::Auth;
 use FS::cust_main;
 use FS::cust_pkg;
 use FS::cust_svc;
@@ -20,6 +19,7 @@ sub authenticate {
   my ($name,$pass)=split /:/,decode_base64($encoded),2;
   return unless defined($pass) && length($pass) && $name =~ /\A[\w.-]{1,128}\z/ && $name !~ /\Afs_/;
   initialize();
+  require FS::Auth;
   return unless FS::Auth->authenticate($name,$pass);
   return employee($name);
 }
