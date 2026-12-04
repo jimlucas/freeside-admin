@@ -5,6 +5,10 @@ use Mojolicious::Lite;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Freeside::Admin::Core;
+my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
+die 'Invalid authentication mode' unless $mode eq 'apache' || $mode eq 'internal';
+my $proxy_secret = $ENV{FREESIDE_ADMIN_PROXY_SECRET} // '';
+die 'Missing proxy secret' if $mode eq 'apache' && $proxy_secret !~ /\A[0-9a-f]{64}\z/;
 app->mode('production');
 app->secrets([Freeside::Admin::Core::secret()]);
 app->log->level('warn');
@@ -23,7 +27,14 @@ my $api = under '/api' => sub {
   my ($encoded) = $auth =~ /^Basic ([A-Za-z0-9+\/=]+)$/i;
   my $user;
   my $ok = eval {
-    $user = Freeside::Admin::Core::authenticate($encoded) if defined $encoded;
+    if ($mode eq 'apache') {
+      my $provided = $c->req->headers->header('X-Freeside-Proxy-Secret') // '';
+      if ($provided eq $proxy_secret) {
+        $user = Freeside::Admin::Core::proxy_authenticate($c->req->headers->header('X-Freeside-Employee'));
+      }
+    } else {
+      $user = Freeside::Admin::Core::authenticate($encoded) if defined $encoded;
+    }
     1;
   };
   unless ($ok) {
@@ -32,6 +43,7 @@ my $api = under '/api' => sub {
     return undef;
   }
   unless ($user) {
+    if ($mode eq 'apache') { $c->render(status=>403,json=>{error=>'Trusted Apache employee required'}); return undef; }
     $c->res->headers->www_authenticate('Basic realm="Freeside Admin", charset="UTF-8"');
     $c->render(status=>401,json=>{error=>'Authentication required'});
     return undef;
