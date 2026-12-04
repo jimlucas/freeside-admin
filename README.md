@@ -4,7 +4,7 @@ Development-only read-only integration with installed Freeside Perl modules and 
 
 ## Install / upgrade
 
-Checkout at /var/www/html/freeside-admin. Protect the entire checkout from Apache direct access. Run git pull --ff-only and sudo sh bin/install.sh. Replace the old Alias configuration with apache/freeside-admin.conf inside the HTTPS virtual host, then apache2ctl configtest and systemctl reload apache2. Open /admin/. The service runs as freeside on loopback port 3100. Do not expose that port or proxy over plain HTTP.
+Checkout at /var/www/freeside-admin. Remove the old /var/www/html/admin symlink (verify it is a symlink first). Protect the entire checkout from Apache direct access. Run git pull --ff-only and sudo sh bin/install.sh. Replace the old Alias configuration with apache/freeside-admin.conf inside the HTTPS virtual host, then apache2ctl configtest and systemctl reload apache2. Open /admin/. The service runs as freeside on loopback port 3100. Do not expose that port or proxy over plain HTTP.
 
 Authentication uses HTTP Basic with existing Freeside credentials, checked on every API request using FS::Auth. Browser caches credentials; close the browser session to sign out (browser dependent). No SSO, MFA or application rate limiter yet. Restrict the development vhost to trusted users/networks. External authentication modules are untested. View customer and agent restrictions are checked server-side. No customer data is embedded in static assets.
 
