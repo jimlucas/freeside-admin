@@ -29,7 +29,11 @@ sub initialize {
   my $db=dbh();
   $db->{RaiseError}=1;
   die 'PostgreSQL required' unless $db->{Driver}{Name} eq 'Pg';
+  # Discard the initialization transaction before establishing read-only mode.
+  $db->rollback unless $db->{AutoCommit};
   $db->do('SET default_transaction_read_only = on');
+  $db->do('SET TRANSACTION READ ONLY') unless $db->{AutoCommit};
+  die 'Read-only default guard failed' unless $db->selectrow_array('SHOW default_transaction_read_only') eq 'on';
   die 'Read-only guard failed' unless $db->selectrow_array('SHOW transaction_read_only') eq 'on';
 }
 sub employee {
