@@ -1,0 +1,58 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Mojolicious::Lite;
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Freeside::Admin::Core;
+app->mode('production');
+app->secrets([Freeside::Admin::Core::secret()]);
+app->log->level('warn');
+app->static->paths(["$FindBin::Bin/../public"]);
+hook after_dispatch => sub {
+  my $c = shift;
+  $c->res->headers->header('Cache-Control' => 'no-store');
+  $c->res->headers->header('X-Content-Type-Options' => 'nosniff');
+  $c->res->headers->header('Referrer-Policy' => 'no-referrer');
+  $c->res->headers->header('Content-Security-Policy' => "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+};
+my $api = under '/api' => sub {
+  my $c = shift;
+  my $auth = $c->req->headers->authorization // '';
+  my ($encoded) = $auth =~ /^Basic ([A-Za-z0-9+\/=]+)$/i;
+  my $user;
+  my $ok = eval {
+    $user = Freeside::Admin::Core::authenticate($encoded) if defined $encoded;
+    1;
+  };
+  unless ($ok) {
+    $c->app->log->error('Freeside authentication initialization failed');
+    $c->render(status=>503,json=>{error=>'Freeside unavailable; check service logs'});
+    return undef;
+  }
+  unless ($user) {
+    $c->res->headers->www_authenticate('Basic realm="Freeside Admin", charset="UTF-8"');
+    $c->render(status=>401,json=>{error=>'Authentication required'});
+    return undef;
+  }
+  unless ($user->access_right('View customer')) {
+    $c->render(status=>403,json=>{error=>'View customer permission required'});
+    return undef;
+  }
+  $c->stash(employee=>$user);
+  return 1;
+};
+sub respond {
+  my ($c,$code)=@_;
+  my $data=eval { $code->() };
+  if ($@) {
+    $c->app->log->error('Freeside read operation failed: '.$@);
+    return $c->render(status=>500,json=>{error=>'Read operation failed; check service logs'});
+  }
+  return $c->render(status=>404,json=>{error=>'Customer not found'}) unless defined $data;
+  $c->render(json=>$data);
+}
+$api->get('/dashboard')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::dashboard($c->stash('employee')) }) });
+$api->get('/customers')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
+$api->get('/customers/:id')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customer($c->stash('employee'),$c->stash('id')) }) });
+app->start;
