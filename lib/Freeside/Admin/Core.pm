@@ -19,6 +19,11 @@ sub authenticate {
   return unless length($encoded)<8192;
   my ($name,$pass)=split /:/,decode_base64($encoded),2;
   return unless defined($pass) && length($pass) && $name =~ /\A[\w.-]{1,128}\z/ && $name !~ /\Afs_/;
+  initialize();
+  return unless FS::Auth->authenticate($name,$pass);
+  return employee($name);
+}
+sub initialize {
   $FS::CurrentUser::CurrentUser=undef;
   preuser_setup();
   my $db=dbh();
@@ -26,8 +31,17 @@ sub authenticate {
   die 'PostgreSQL required' unless $db->{Driver}{Name} eq 'Pg';
   $db->do('SET default_transaction_read_only = on');
   die 'Read-only guard failed' unless $db->selectrow_array('SHOW transaction_read_only') eq 'on';
-  return unless FS::Auth->authenticate($name,$pass);
-  return FS::CurrentUser->load_user($name);
+}
+sub employee {
+  my ($name)=@_;
+  return unless defined($name) && $name =~ /\A[\w.-]{1,128}\z/ && $name !~ /\Afs_/;
+  return unless qsearchs('access_user',{username=>$name,disabled=>''});
+  FS::CurrentUser->load_user($name);
+}
+sub proxy_authenticate {
+  my ($name)=@_;
+  initialize();
+  employee($name);
 }
 sub scope { $_[0]->agentnums_sql(table=>'cust_main') }
 sub record {
