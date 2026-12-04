@@ -38,7 +38,8 @@ my $api = under '/api' => sub {
     1;
   };
   unless ($ok) {
-    $c->app->log->error('Freeside authentication initialization failed');
+    my $error = $@ || 'Unknown exception';
+    $c->app->log->error('Freeside authentication initialization failed: '.$error);
     $c->render(status=>503,json=>{error=>'Freeside unavailable; check service logs'});
     return undef;
   }
