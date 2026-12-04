@@ -16,6 +16,7 @@ hook after_dispatch => sub {
   $c->res->headers->header('Referrer-Policy' => 'no-referrer');
   $c->res->headers->header('Content-Security-Policy' => "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'");
 };
+get '/' => sub { shift->reply->static('index.html') };
 my $api = under '/api' => sub {
   my $c = shift;
   my $auth = $c->req->headers->authorization // '';
