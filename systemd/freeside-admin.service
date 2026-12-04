@@ -2,6 +2,7 @@
 Description=Freeside Admin
 After=network.target
 [Service]
+EnvironmentFile=/etc/freeside-admin/auth.env
 User=freeside
 Group=freeside
 WorkingDirectory=/var/www/freeside-admin
