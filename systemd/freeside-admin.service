@@ -4,8 +4,8 @@ After=network.target
 [Service]
 User=freeside
 Group=freeside
-WorkingDirectory=/var/www/html/freeside-admin
-ExecStart=/usr/bin/perl /var/www/html/freeside-admin/script/freeside-admin daemon -l http://127.0.0.1:3100
+WorkingDirectory=/var/www/freeside-admin
+ExecStart=/usr/bin/perl /var/www/freeside-admin/script/freeside-admin daemon -l http://127.0.0.1:3100
 Restart=on-failure
 UMask=0077
 NoNewPrivileges=true
