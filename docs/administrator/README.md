@@ -13,3 +13,6 @@ Package definitions and pricing; service definitions; provisioning exports; bill
 
 ## Advanced search (0.2.4)
 Requires View customer and List customers or List all customers. Unfiltered browsing requires List all customers. Agent options are limited to permitted agents with customers. Uses parameterized PostgreSQL predicates and native status and current recurring package predicates. No schema changes. Runtime acceptance pending.
+
+## Customer workspace (0.2.6)
+Workspace endpoints require View customer and recheck native agent scope on every request. Locations use bill_location, ship_location, cust_location and the native disabled field. Notes use cust_main->notes; contact data uses native records and associations. No writes or schema changes. Runtime acceptance pending.
