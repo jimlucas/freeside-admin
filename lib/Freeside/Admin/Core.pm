@@ -8,6 +8,7 @@ use FS::CurrentUser;
 use FS::cust_main;
 use FS::cust_pkg;
 use FS::cust_svc;
+use Freeside::Admin::CustomerSearch;
 sub secret {
   open my $fh,'<','/dev/urandom' or die $!;
   read($fh,my $bytes,32)==32 or die 'random read failed';
@@ -66,17 +67,7 @@ sub dashboard {
   my $ids=$db->selectcol_arrayref("SELECT custnum FROM cust_main WHERE $where ORDER BY custnum DESC LIMIT 10");
   +{count=>0+$count,owed=>0+$owed,recent=>[map { summary(record($_)) } @$ids]};
 }
-sub customers {
-  my ($u,$q,$page)=@_;
-  $q=substr($q,0,200);
-  $page=1 unless $page =~ /\A[1-9][0-9]{0,4}\z/;
-  my $where=scope($u);
-  my $like='%'.$q.'%';
-  my $filter="(CAST(custnum AS text) LIKE ? OR COALESCE(company,'') ILIKE ? OR CONCAT_WS(' ',first,last) ILIKE ?)";
-  my $ids=dbh()->selectcol_arrayref("SELECT custnum FROM cust_main WHERE ($where) AND $filter ORDER BY custnum DESC LIMIT 51 OFFSET ?",undef,($like)x3,($page-1)*50);
-  my $more=@$ids>50; pop @$ids if $more;
-  +{page=>0+$page,more=>$more?1:0,rows=>[map { summary(record($_)) } @$ids]};
-}
+sub customers { Freeside::Admin::CustomerSearch::customers(@_) }
 sub customer {
   my ($u,$id)=@_;
   return unless $id =~ /\A[0-9]{1,10}\z/;
