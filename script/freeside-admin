@@ -21,7 +21,8 @@ hook after_dispatch => sub {
   $c->res->headers->header('Content-Security-Policy' => "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'");
 };
 get '/' => sub { shift->reply->static('index.html') };
-my $api = under '/api' => sub {
+my %sessions;
+my $authenticated = under '/api' => sub {
   my $c = shift;
   my $auth = $c->req->headers->authorization // '';
   my ($encoded) = $auth =~ /^Basic ([A-Za-z0-9+\/=]+)$/i;
@@ -49,13 +50,47 @@ my $api = under '/api' => sub {
     $c->render(status=>401,json=>{error=>'Authentication required'});
     return undef;
   }
+  $c->stash(employee=>$user);
+  return 1;
+};
+$authenticated->post('/login')->to(cb=>sub {
+  my $c=shift;
+  my $u=$c->stash('employee');
+  delete $sessions{$_} for grep { $sessions{$_}{expires} <= time } keys %sessions;
+  my $token=Freeside::Admin::Core::secret();
+  $sessions{$token}={user=>$u->username,expires=>time+28800};
+  $c->render(json=>{token=>$token,username=>$u->username,view_customer=>$u->access_right('View customer')?1:0});
+});
+my $api = $authenticated->under(sub {
+  my $c=shift;
+  my $token=$c->req->headers->header('X-Freeside-Session') // '';
+  my $session=$sessions{$token};
+  unless ($session && $session->{expires}>time && $session->{user} eq $c->stash('employee')->username) {
+    $c->render(status=>401,json=>{error=>'Application login required'});
+    return undef;
+  }
+  $c->stash(session_token=>$token);
+  return 1;
+});
+$api->post('/logout')->to(cb=>sub {
+  my $c=shift;
+  delete $sessions{$c->stash('session_token')};
+  $c->render(json=>{ok=>1});
+});
+$api->get('/profile')->to(cb=>sub {
+  my $c=shift;
+  my $u=$c->stash('employee');
+  $c->render(json=>{username=>$u->username,view_customer=>$u->access_right('View customer')?1:0});
+});
+my $customer_api=$api->under(sub {
+  my $c=shift;
+  my $user=$c->stash('employee');
   unless ($user->access_right('View customer')) {
     $c->render(status=>403,json=>{error=>'View customer permission required'});
     return undef;
   }
-  $c->stash(employee=>$user);
   return 1;
-};
+});
 sub respond {
   my ($c,$code)=@_;
   my $data=eval { $code->() };
@@ -66,7 +101,7 @@ sub respond {
   return $c->render(status=>404,json=>{error=>'Customer not found'}) unless defined $data;
   $c->render(json=>$data);
 }
-$api->get('/dashboard')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::dashboard($c->stash('employee')) }) });
-$api->get('/customers')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
-$api->get('/customers/:id')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customer($c->stash('employee'),$c->stash('id')) }) });
+$customer_api->get('/dashboard')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::dashboard($c->stash('employee')) }) });
+$customer_api->get('/customers')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
+$customer_api->get('/customers/:id')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customer($c->stash('employee'),$c->stash('id')) }) });
 app->start;
