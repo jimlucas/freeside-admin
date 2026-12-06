@@ -10,3 +10,6 @@ Add a dedicated entry under Customers, explicit identity/contact filters, billin
 
 ## Customer workspace sequence
 0.2.6 overview, contacts, locations, notes; 0.2.7 packages/services; 0.2.8 financial history; 0.2.9 dashboard; 0.3.0 integrated read-only acceptance.
+
+### 0.2.6 acceptance update
+28 pass, 2 N/A, 1 package/service design correction. Packages and Services are a single hierarchical customer tab; 0.2.7 expands this combined view. Rich note formatting and combined view require retest before acceptance.
