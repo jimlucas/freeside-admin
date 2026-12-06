@@ -10,3 +10,5 @@ Use the customer search field and Customers view. Select a customer to see statu
 
 ## Planned chapters
 Contacts and addresses, package and service operations, invoices and payments, support workflows and reporting. Use the legacy interface for operations not yet available.
+
+Quick search supports customer number, names (including fuzzy and nickname matches on the tested installation), company, telephone and email. Street-address lookup will be available in the planned Advanced Customer Search; use the legacy advanced search in the meantime. Native matching depends on Freeside configuration.
