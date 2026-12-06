@@ -8,10 +8,9 @@ use Freeside::Admin::Contact;
 sub scoped {
   my ($u,$id)=@_;
   return unless defined($id) && $id =~ /\A[0-9]{1,10}\z/;
-  my $r=Freeside::Admin::Core::record($id) or return;
   my $scope=$u->agentnums_sql(table=>'cust_main');
   my ($allowed)=FS::UID::dbh()->selectrow_array("SELECT custnum FROM cust_main WHERE ($scope) AND custnum=?",undef,$id);
-  return $allowed ? $r : undef;
+  return $allowed ? Freeside::Admin::Core::record($allowed) : undef;
 }
 sub workspace {
   my ($u,$id,$tab,$show)=@_;
