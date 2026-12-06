@@ -102,6 +102,6 @@ sub respond {
   $c->render(json=>$data);
 }
 $customer_api->get('/dashboard')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::dashboard($c->stash('employee')) }) });
-$customer_api->get('/customers')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
+$customer_api->get('/customers')->to(cb=>sub { my $c=shift; my $u=$c->stash('employee'); my $q=scalar($c->param('q') // ''); return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List all customers') || ($q =~ /\S/ && $u->access_right('List customers')); respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
 $customer_api->get('/customers/:id')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customer($c->stash('employee'),$c->stash('id')) }) });
 app->start;
