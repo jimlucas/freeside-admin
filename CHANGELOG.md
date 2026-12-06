@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 (development)
+- Dedicated advanced customer search: identity, contact, current billing/service address, status and agent filters; exact/partial/prefix matching, sorting and pagination. Read-only, scoped SQL. Smart/fuzzy remain in quick search pending field-specific implementation. Runtime acceptance pending.
+
+
 ## 0.2.3 (development)
 - Customer search acceptance: 13 passed (number, first/last/full/reversed name, company, partial, fuzzy, nickname, phone, email, deduplication); pagination N/A; legacy result equivalence passed after user clarification. Street address failed but user accepts deferral to Advanced Customer Search, consistent with local legacy quick search.
 - Fixed session restoration after browser refresh (c633f609).
