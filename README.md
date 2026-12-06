@@ -20,3 +20,6 @@ Integration has not been runtime-tested on a Freeside host. Verify authenticatio
 
 ### Application sessions (0.2.2)
 The browser signs in explicitly and receives an eight-hour opaque token, held in sessionStorage and revoked on logout. Sessions are in memory and require the current single-process daemon; restart invalidates them. Apache Basic credentials may remain cached independently; private browser windows are recommended for switching users. API clients must POST /api/login with Basic credentials and send X-Freeside-Session on subsequent requests. Profile shows the effective native View customer right. No database session writes are introduced.
+
+## Upstream compatibility baseline
+The authoritative source is [jimlucas/Freeside, FREESIDE_3_BRANCH](https://github.com/jimlucas/Freeside/tree/FREESIDE_3_BRANCH), not master (5.0). Target Freeside 3.93; installed custom build may differ from branch tip. Contact ownership is direct via contact.custnum; use cust_main->cust_contact and contact methods. Invoice recipient is inferred from configured invoice email destinations; independent message recipient flags are unavailable in this model. Runtime regression testing pending.
