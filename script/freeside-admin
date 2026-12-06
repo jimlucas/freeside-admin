@@ -5,6 +5,7 @@ use Mojolicious::Lite;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Freeside::Admin::Core;
+use Freeside::Admin::AdvancedSearch;
 my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
 die 'Invalid authentication mode' unless $mode eq 'apache' || $mode eq 'internal';
 my $proxy_secret = $ENV{FREESIDE_ADMIN_PROXY_SECRET} // '';
@@ -110,4 +111,15 @@ sub respond {
 $customer_api->get('/dashboard')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::dashboard($c->stash('employee')) }) });
 $customer_api->get('/customers')->to(cb=>sub { my $c=shift; my $u=$c->stash('employee'); my $q=scalar($c->param('q') // ''); return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List all customers') || ($q =~ /\S/ && $u->access_right('List customers')); respond($c,sub { Freeside::Admin::Core::customers($c->stash('employee'),scalar($c->param('q') // ''),scalar($c->param('page') // 1)) }) });
 $customer_api->get('/customers/:id')->to(cb=>sub { my $c=shift; respond($c,sub { Freeside::Admin::Core::customer($c->stash('employee'),$c->stash('id')) }) });
+$customer_api->get('/advanced-agents')->to(cb=>sub {
+  my $c=shift; my $u=$c->stash('employee');
+  return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List customers') || $u->access_right('List all customers');
+  respond($c,sub { Freeside::Admin::AdvancedSearch::agents($u) });
+});
+$customer_api->get('/advanced-customers')->to(cb=>sub {
+  my $c=shift; my $u=$c->stash('employee');
+  return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List customers') || $u->access_right('List all customers');
+  my %p=map { $_=>substr(scalar($c->param($_)//''),0,200) } qw(custnum agent_custid first last company contact email phone address1 address2 city state zip address_type agent status cancelled match sort page size);
+  respond($c,sub { Freeside::Admin::AdvancedSearch::search($u,\%p) });
+});
 app->start;
