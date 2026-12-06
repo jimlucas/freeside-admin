@@ -1,0 +1,3 @@
+# Architecture
+
+Apache HTTPS reverse proxy -> single-process Mojolicious daemon -> native FS Perl modules -> existing PostgreSQL database. Legacy interface remains operational. No duplicated billing or provisioning workers. Target Freeside 3.93; dated October 2025 custom build is initial test environment (exact revision unconfirmed). Keep route handlers, authentication, domain operations and serialization separate as complexity grows. Recheck native employee rights and agent scope per request. Current sessions are in memory; Basic credentials remain independent. Read-only transaction guard is not a substitute for database privileges. Tests must cover cross-agent access and concurrent identities before production.
