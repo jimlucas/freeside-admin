@@ -27,8 +27,14 @@ my $authenticated = under '/api' => sub {
   my $auth = $c->req->headers->authorization // '';
   my ($encoded) = $auth =~ /^Basic ([A-Za-z0-9+\/=]+)$/i;
   my $user;
+  my $token = $c->req->headers->header('X-Freeside-Session') // '';
+  my $existing = $sessions{$token};
   my $ok = eval {
-    if ($mode eq 'apache') {
+    if ($existing && $existing->{expires} > time && $c->req->url->path->to_string ne '/api/login') {
+      if ($mode ne 'apache' || ($c->req->headers->header('X-Freeside-Proxy-Secret') // '') eq $proxy_secret) {
+        $user = Freeside::Admin::Core::proxy_authenticate($existing->{user});
+      }
+    } elsif ($mode eq 'apache') {
       my $provided = $c->req->headers->header('X-Freeside-Proxy-Secret') // '';
       if ($provided eq $proxy_secret) {
         $user = Freeside::Admin::Core::proxy_authenticate($c->req->headers->header('X-Freeside-Employee'));
