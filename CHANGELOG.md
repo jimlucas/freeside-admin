@@ -31,3 +31,6 @@ Quick-search acceptance concluded: 13 passed, street address deferred to v0.2.4,
 
 ## Upstream compatibility baseline
 The authoritative source is [jimlucas/Freeside, FREESIDE_3_BRANCH](https://github.com/jimlucas/Freeside/tree/FREESIDE_3_BRANCH), not master (5.0). Target Freeside 3.93; installed custom build may differ from branch tip. Contact ownership is direct via contact.custnum; use cust_main->cust_contact and contact methods. Invoice recipient is inferred from configured invoice email destinations; independent message recipient flags are unavailable in this model. Runtime regression testing pending.
+
+### 0.2.6 acceptance and refinements (2026-12-06)
+User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Notes 4 pass, 1 N/A; General 4 pass, 1 design issue (separate Packages/Services tabs). Total 28 pass, 2 N/A, 1 design correction. Consolidated services beneath packages; legacy services route maps to packages. CKEditor note HTML rendered using inert parsing and strict DOM reconstruction, restricted CSS, no external dependencies; account comments remain plain text as in legacy. Retest pending.
