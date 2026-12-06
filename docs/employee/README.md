@@ -17,3 +17,6 @@ Quick-search results were accepted as comparable to legacy Freeside on the devel
 
 ## Advanced Customer Search (0.2.4)
 Choose Advanced Customer Search beneath Customers. Fill one or more fields; all populated criteria must match. Address fields match the same current location. Select billing, service (shipping or current recurring package location), or both. Choose exact, partial or starts-with matching, sort and page size. Canceled accounts are excluded by default unless a status is explicitly selected. Click Search customers, then select a result. Smart/fuzzy matching remains available in quick search. Clear filters resets the form. Runtime acceptance pending.
+
+### Advanced search layout (0.2.5)
+Status and agent appear first. Matching method remains below address fields. Click Customer, Status or Balance in the results header to sort; click again to reverse direction. Results per page is beside Previous at the bottom. Changing sort or page size returns to page one.
