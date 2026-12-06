@@ -55,7 +55,7 @@ sub record {
 }
 sub summary {
   my ($r)=@_;
-  +{id=>0+$r->custnum,name=>$r->name,status=>$r->status_label,balance=>0+$r->balance};
+  +{id=>0+$r->custnum,name=>$r->name,status=>$r->ucfirst_status,balance=>0+$r->balance};
 }
 sub dashboard {
   my ($u)=@_;
