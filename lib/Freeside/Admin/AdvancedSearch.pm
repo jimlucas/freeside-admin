@@ -62,8 +62,9 @@ sub search {
     my $method=$p->{status}.'_sql'; push @where,FS::cust_main->$method(); $count++;
   } elsif (!$p->{cancelled}) { push @where,FS::cust_main->uncancel_sql; }
   die 'Search criteria required' unless $count || $u->access_right('List all customers');
-  my %sort=(name=>'LOWER(last),LOWER(first),custnum',number=>'custnum',company=>'LOWER(company),custnum',newest=>'custnum DESC');
-  my $order=$sort{$p->{sort}||'name'}||$sort{name};
+  my $direction=($p->{direction}||'') eq 'desc' ? 'DESC' : 'ASC';
+  my %sort=(name=>['LOWER(last)','LOWER(first)'],number=>['custnum'],company=>['LOWER(company)'],newest=>['custnum'],status=>['('.FS::cust_main->cust_status_sql.')'],balance=>['('.FS::cust_main->balance_sql.')']);
+  my $order=join(', ',map {"$_ $direction NULLS LAST"} @{$sort{$p->{sort}||'name'}||$sort{name}}).', custnum ASC';
   my $page=$p->{page}||1; $page=1 unless $page=~/\A[1-9][0-9]{0,4}\z/;
   my $size=$p->{size}||50; $size=50 unless $size=~/\A(?:25|50|100)\z/;
   my $ids=dbh()->selectcol_arrayref('SELECT custnum FROM cust_main WHERE ('.join(') AND (',@where).") ORDER BY $order LIMIT ? OFFSET ?",undef,@bind,$size+1,($page-1)*$size);
