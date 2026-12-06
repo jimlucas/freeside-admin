@@ -28,17 +28,17 @@ sub search {
     push @where,$predicate->("CAST(cust_main.$key AS text)",$p->{$key}); $count++;
   }
   if (length($p->{contact}//'')) {
-    push @where,"EXISTS (SELECT 1 FROM cust_contact cc JOIN contact c USING (contactnum) WHERE cc.custnum=cust_main.custnum AND ".$predicate->("CONCAT_WS(' ',c.first,c.last)",$p->{contact}).")"; $count++;
+    push @where,"EXISTS (SELECT 1 FROM contact c WHERE c.custnum=cust_main.custnum AND ".$predicate->("CONCAT_WS(' ',c.first,c.last)",$p->{contact}).")"; $count++;
   }
   if (length($p->{email}//'')) {
     my $a=$predicate->('i.dest',$p->{email}); my $b=$predicate->('e.emailaddress',$p->{email});
-    push @where,"(EXISTS (SELECT 1 FROM cust_main_invoice i WHERE i.custnum=cust_main.custnum AND i.dest <> 'POST' AND $a) OR EXISTS (SELECT 1 FROM cust_contact cc JOIN contact_email e USING (contactnum) WHERE cc.custnum=cust_main.custnum AND $b))"; $count++;
+    push @where,"(EXISTS (SELECT 1 FROM cust_main_invoice i WHERE i.custnum=cust_main.custnum AND i.dest NOT IN ('POST','FAX') AND $a) OR EXISTS (SELECT 1 FROM contact cc JOIN contact_email e USING (contactnum) WHERE cc.custnum=cust_main.custnum AND $b))"; $count++;
   }
   if (length($p->{phone}//'')) {
     my $v=$p->{phone}; $v =~ s/[^0-9]//g; die 'Invalid phone' unless length $v;
     my @phone=map {$predicate->("regexp_replace(COALESCE(cust_main.$_,''),'[^0-9]','','g')",$v)} qw(daytime night mobile fax);
     my $cp=$predicate->("regexp_replace(cp.phonenum,'[^0-9]','','g')",$v);
-    push @where,'('.join(' OR ',@phone)." OR EXISTS (SELECT 1 FROM cust_contact cc JOIN contact_phone cp USING (contactnum) WHERE cc.custnum=cust_main.custnum AND $cp))"; $count++;
+    push @where,'('.join(' OR ',@phone)." OR EXISTS (SELECT 1 FROM contact cc JOIN contact_phone cp USING (contactnum) WHERE cc.custnum=cust_main.custnum AND $cp))"; $count++;
   }
   my @address;
   for my $key (qw(address1 address2 city state zip)) {
