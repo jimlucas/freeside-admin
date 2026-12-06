@@ -17,3 +17,6 @@ journalctl -u freeside-admin -n 100 --no-pager
 sudo -u freeside perl -Ilib -c script/freeside-admin
 
 Integration has not been runtime-tested on a Freeside host. Verify authentication, disabled employees, restricted agents, direct customer URLs, balance accuracy, and database read-only behavior before any production use.
+
+### Application sessions (0.2.2)
+The browser signs in explicitly and receives an eight-hour opaque token, held in sessionStorage and revoked on logout. Sessions are in memory and require the current single-process daemon; restart invalidates them. Apache Basic credentials may remain cached independently; private browser windows are recommended for switching users. API clients must POST /api/login with Basic credentials and send X-Freeside-Session on subsequent requests. Profile shows the effective native View customer right. No database session writes are introduced.
