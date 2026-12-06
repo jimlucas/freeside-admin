@@ -14,3 +14,6 @@ Contacts and addresses, package and service operations, invoices and payments, s
 Quick search supports customer number, names (including fuzzy and nickname matches on the tested installation), company, telephone and email. Street-address lookup will be available in the planned Advanced Customer Search; use the legacy advanced search in the meantime. Native matching depends on Freeside configuration.
 
 Quick-search results were accepted as comparable to legacy Freeside on the development installation. Pagination has not yet been tested.
+
+## Advanced Customer Search (0.2.4)
+Choose Advanced Customer Search beneath Customers. Fill one or more fields; all populated criteria must match. Address fields match the same current location. Select billing, service (shipping or current recurring package location), or both. Choose exact, partial or starts-with matching, sort and page size. Canceled accounts are excluded by default unless a status is explicitly selected. Click Search customers, then select a result. Smart/fuzzy matching remains available in quick search. Clear filters resets the form. Runtime acceptance pending.
