@@ -25,3 +25,6 @@ Quick-search acceptance concluded: 13 passed, street address deferred to v0.2.4,
 
 ## 0.2.5 (development)
 - Move status and agent filters above identification; retain matching method below addresses. Sort advanced results by clickable column headers, ascending/descending across the full result set. Move page size beside pagination. Runtime testing pending.
+
+## 0.2.6 (development)
+- Tabbed customer workspace with on-demand overview, contacts, locations and notes. Billing and default service addresses side by side; additional enabled locations separate; disabled locations opt-in. Native Freeside record methods; notes rendered as text. Existing package/service summaries retained; billing/history placeholders. Runtime acceptance pending.
