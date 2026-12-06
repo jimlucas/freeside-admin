@@ -23,3 +23,6 @@ Status and agent appear first. Matching method remains below address fields. Cli
 
 ## Customer workspace (0.2.6)
 Select a customer from search results. Overview shows account identity, contact and primary addresses. Contacts shows account phone/email and associated contacts with notification and self-service flags. Locations shows billing and default service side by side, additional enabled locations below, and a Show deactivated service addresses toggle. Enabled locations need not have a package. Notes shows comments and existing notes, including author, date and pinned state. Packages and Services retain basic summaries; Billing and History are planned. All tabs are read-only.
+
+### Workspace refinement
+Packages is the single customer tab for packages and their associated services. Packages with no services are explicitly identified. Notes preserve supported CKEditor formatting; unsafe content and external images are removed. Account comments remain plain text, matching legacy Freeside.
