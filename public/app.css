@@ -2,3 +2,5 @@
 #view form label {display:block;margin:12px 0} #view form input {display:block;width:100%;max-width:320px} #logout[hidden]{display:none}
 
 #profile {display:flex;align-items:center;gap:8px;white-space:nowrap;color:inherit;text-decoration:none;padding:8px 12px;border-radius:6px} #profile:hover {text-decoration:underline}
+
+.advanced-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.advanced-grid label{display:flex;flex-direction:column;gap:5px}.advanced-grid input,.advanced-grid select{box-sizing:border-box;width:100%;max-width:none!important;padding:9px;font:inherit;color:inherit;background:transparent;border:1px solid #888;border-radius:6px}.advanced-grid select option{color:#222;background:#fff}.advanced-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.advanced-check{display:flex!important;align-items:center;gap:8px}.advanced-check input{width:auto!important}.subnav{padding-left:24px!important;font-size:.9em}
