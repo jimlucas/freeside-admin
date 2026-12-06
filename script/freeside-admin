@@ -32,15 +32,13 @@ my $authenticated = under '/api' => sub {
   my $token = $c->req->headers->header('X-Freeside-Session') // '';
   my $existing = $sessions{$token};
   my $ok = eval {
-    if ($existing && $existing->{expires} > time && $c->req->url->path->to_string ne '/api/login') {
-      if ($mode ne 'apache' || ($c->req->headers->header('X-Freeside-Proxy-Secret') // '') eq $proxy_secret) {
-        $user = Freeside::Admin::Core::proxy_authenticate($existing->{user});
-      }
-    } elsif ($mode eq 'apache') {
+    if ($mode eq 'apache') {
       my $provided = $c->req->headers->header('X-Freeside-Proxy-Secret') // '';
       if ($provided eq $proxy_secret) {
         $user = Freeside::Admin::Core::proxy_authenticate($c->req->headers->header('X-Freeside-Employee'));
       }
+    } elsif ($existing && $existing->{expires} > time && $c->req->url->path->to_string ne '/api/login') {
+      $user = Freeside::Admin::Core::proxy_authenticate($existing->{user});
     } else {
       $user = Freeside::Admin::Core::authenticate($encoded) if defined $encoded;
     }
