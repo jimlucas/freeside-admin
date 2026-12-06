@@ -22,3 +22,6 @@
 - Static frontend prototype.
 
 Quick-search acceptance concluded: 13 passed, street address deferred to v0.2.4, pagination not tested, zero outstanding observed functional failures. User approved the proposed advanced search direction.
+
+## 0.2.5 (development)
+- Move status and agent filters above identification; retain matching method below addresses. Sort advanced results by clickable column headers, ascending/descending across the full result set. Move page size beside pagination. Runtime testing pending.
