@@ -119,7 +119,7 @@ $customer_api->get('/advanced-agents')->to(cb=>sub {
 $customer_api->get('/advanced-customers')->to(cb=>sub {
   my $c=shift; my $u=$c->stash('employee');
   return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List customers') || $u->access_right('List all customers');
-  my %p=map { $_=>substr(scalar($c->param($_)//''),0,200) } qw(custnum agent_custid first last company contact email phone address1 address2 city state zip address_type agent status cancelled match sort page size);
+  my %p=map { $_=>substr(scalar($c->param($_)//''),0,200) } qw(custnum agent_custid first last company contact email phone address1 address2 city state zip address_type agent status cancelled match sort direction page size);
   respond($c,sub { Freeside::Admin::AdvancedSearch::search($u,\%p) });
 });
 app->start;
