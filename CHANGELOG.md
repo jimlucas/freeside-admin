@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.2.3 (development)
+- Fixed session restoration after browser refresh (c633f609).
+- Development server acceptance: all ten session persistence tests passed, including profile access, light/dark theme persistence, customer navigation, and logout/access revocation.
 - Employee settings in header; theme and logout in profile.
 - Separate administrator and employee manuals.
 - Initial native customer search.
