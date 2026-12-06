@@ -16,3 +16,6 @@ Requires View customer and List customers or List all customers. Unfiltered brow
 
 ## Customer workspace (0.2.6)
 Workspace endpoints require View customer and recheck native agent scope on every request. Locations use bill_location, ship_location, cust_location and the native disabled field. Notes use cust_main->notes; contact data uses native records and associations. No writes or schema changes. Runtime acceptance pending.
+
+### Rich note security
+FREESIDE_3_BRANCH uses CKEditor for notes and HTML::Defang in legacy display. Admin uses inert template parsing and reconstructs only allowlisted HTML nodes and attributes; restricted CSS properties and absolute HTTP(S)/mailto links only. No raw parsed nodes are attached, no external images or executable content, no CSP relaxation. Browser security regression tests pending.
