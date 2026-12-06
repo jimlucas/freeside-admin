@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.3 (development)
+- Customer search acceptance: 12 passed (number, first/last/full/reversed name, company, partial, fuzzy, nickname, phone, email, deduplication); pagination N/A; legacy result equivalence failed, reason pending clarification. Street address failed but user accepts deferral to Advanced Customer Search, consistent with local legacy quick search.
 - Fixed session restoration after browser refresh (c633f609).
 - Development server acceptance: all ten session persistence tests passed, including profile access, light/dark theme persistence, customer navigation, and logout/access revocation.
 - Employee settings in header; theme and logout in profile.
