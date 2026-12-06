@@ -20,3 +20,6 @@ Choose Advanced Customer Search beneath Customers. Fill one or more fields; all 
 
 ### Advanced search layout (0.2.5)
 Status and agent appear first. Matching method remains below address fields. Click Customer, Status or Balance in the results header to sort; click again to reverse direction. Results per page is beside Previous at the bottom. Changing sort or page size returns to page one.
+
+## Customer workspace (0.2.6)
+Select a customer from search results. Overview shows account identity, contact and primary addresses. Contacts shows account phone/email and associated contacts with notification and self-service flags. Locations shows billing and default service side by side, additional enabled locations below, and a Show deactivated service addresses toggle. Enabled locations need not have a package. Notes shows comments and existing notes, including author, date and pinned state. Packages and Services retain basic summaries; Billing and History are planned. All tabs are read-only.
