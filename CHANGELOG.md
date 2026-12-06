@@ -28,3 +28,6 @@ Quick-search acceptance concluded: 13 passed, street address deferred to v0.2.4,
 
 ## 0.2.6 (development)
 - Tabbed customer workspace with on-demand overview, contacts, locations and notes. Billing and default service addresses side by side; additional enabled locations separate; disabled locations opt-in. Native Freeside record methods; notes rendered as text. Existing package/service summaries retained; billing/history placeholders. Runtime acceptance pending.
+
+## Upstream compatibility baseline
+The authoritative source is [jimlucas/Freeside, FREESIDE_3_BRANCH](https://github.com/jimlucas/Freeside/tree/FREESIDE_3_BRANCH), not master (5.0). Target Freeside 3.93; installed custom build may differ from branch tip. Contact ownership is direct via contact.custnum; use cust_main->cust_contact and contact methods. Invoice recipient is inferred from configured invoice email destinations; independent message recipient flags are unavailable in this model. Runtime regression testing pending.
