@@ -10,3 +10,6 @@ Create employees and assign access groups in the legacy interface. Apache mode r
 
 ## Planned chapters
 Package definitions and pricing; service definitions; provisioning exports; billing events; taxes; payment gateways; configuration; maintenance and troubleshooting. These configuration operations remain in the legacy interface for now.
+
+## Advanced search (0.2.4)
+Requires View customer and List customers or List all customers. Unfiltered browsing requires List all customers. Agent options are limited to permitted agents with customers. Uses parameterized PostgreSQL predicates and native status and current recurring package predicates. No schema changes. Runtime acceptance pending.
