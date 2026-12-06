@@ -6,6 +6,7 @@ use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Freeside::Admin::Core;
 use Freeside::Admin::AdvancedSearch;
+use Freeside::Admin::Customer;
 my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
 die 'Invalid authentication mode' unless $mode eq 'apache' || $mode eq 'internal';
 my $proxy_secret = $ENV{FREESIDE_ADMIN_PROXY_SECRET} // '';
@@ -121,5 +122,10 @@ $customer_api->get('/advanced-customers')->to(cb=>sub {
   return $c->render(status=>403,json=>{error=>'Customer listing permission required'}) unless $u->access_right('List customers') || $u->access_right('List all customers');
   my %p=map { $_=>substr(scalar($c->param($_)//''),0,200) } qw(custnum agent_custid first last company contact email phone address1 address2 city state zip address_type agent status cancelled match sort direction page size);
   respond($c,sub { Freeside::Admin::AdvancedSearch::search($u,\%p) });
+});
+$customer_api->get('/customers/:id/workspace/:tab')->to(cb=>sub {
+  my $c=shift; my $tab=$c->stash('tab');
+  return $c->render(status=>404,json=>{error=>'Unknown workspace tab'}) unless $tab =~ /\A(?:overview|contacts|locations|notes|packages|services|billing|history)\z/;
+  respond($c,sub { Freeside::Admin::Customer::workspace($c->stash('employee'),$c->stash('id'),$tab,scalar($c->param('disabled')//'') eq '1') });
 });
 app->start;
