@@ -26,3 +26,6 @@ Select a customer from search results. Overview shows account identity, contact 
 
 ### Workspace refinement
 Packages is the single customer tab for packages and their associated services. Packages with no services are explicitly identified. Notes preserve supported CKEditor formatting; unsafe content and external images are removed. Account comments remain plain text, matching legacy Freeside.
+
+### Package service capacity (0.2.8)
+Each package lists its configured service definitions, including those with no provisioned instances. Provisioned, Allowed and Remaining show the current instance count, total configured allowance and unused capacity. The allowance includes customer package quantity and linked service add-ons. Existing instances appear below their service definition with their native label and service number. Services no longer configured remain visible with zero allowance; over-allowance instances are retained. Cancelled packages show no provisionable remaining capacity. Use the legacy interface for provisioning; this view is read-only.

@@ -9,6 +9,7 @@ use FS::cust_main;
 use FS::cust_pkg;
 use FS::cust_svc;
 use Freeside::Admin::CustomerSearch;
+use Freeside::Admin::Package;
 sub secret {
   open my $fh,'<','/dev/urandom' or die $!;
   read($fh,my $bytes,32)==32 or die 'random read failed';
@@ -76,11 +77,7 @@ sub customer {
   return unless $allowed;
   my $r=record($allowed) or return;
   my $out=summary($r);
-  $out->{packages}=[map {
-    my $p=$_;
-    +{id=>0+$p->pkgnum,name=>$p->part_pkg->pkg,status=>$p->status,
-      services=>[map { +{id=>0+$_->svcnum,name=>$_->part_svc->svc} } $p->cust_svc]}
-  } $r->all_pkgs];
+  $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } $r->all_pkgs];
   $out;
 }
 1;

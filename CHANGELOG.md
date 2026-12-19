@@ -38,3 +38,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 ## 0.2.7 (development)
 - Supplemental v0.2.6 acceptance: 18 passed, 1 failed (paragraphs and line breaks). User confirmed that inherited `white-space: pre-wrap` caused duplicate line breaks and displaced list markers; a browser override to `normal` resolved both.
 - Render rich customer notes with normal HTML whitespace, retaining `pre-wrap` for text-only notes and account comments. HTML sanitization, stored notes, packages and services are unchanged. Targeted runtime regression acceptance pending.
+
+## 0.2.8 (development)
+- Packages now display configured service definitions, including those not yet provisioned, and native service labels/IDs beneath their definitions. Show provisioned, allowed and remaining counts, scaled by customer package quantity and including linked service add-ons. Retain existing services no longer configured and show over-allowance conditions; cancelled packages are not provisionable. Read-only; no note, schema, or authorization changes. Runtime acceptance pending.

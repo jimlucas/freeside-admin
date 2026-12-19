@@ -19,3 +19,6 @@ Workspace endpoints require View customer and recheck native agent scope on ever
 
 ### Rich note security
 FREESIDE_3_BRANCH uses CKEditor for notes and HTML::Defang in legacy display. Admin uses inert template parsing and reconstructs only allowlisted HTML nodes and attributes; restricted CSS properties and absolute HTTP(S)/mailto links only. No raw parsed nodes are attached, no external images or executable content, no CSP relaxation. Browser security regression tests pending.
+
+### Package capacity (0.2.8)
+Uses Freeside 3.93's native part_pkg->pkg_svc (effective nonzero service allowances, including service-linked packages) and cust_pkg->cust_svc (current instances). Remaining is max(0, (customer package quantity or 1) * effective configured quantity - provisioned count), matching cust_pkg->part_svc. Instances removed from package configuration remain visible. Existing View customer and agent scope checks and read-only guard are unchanged. No provisioning endpoints or database changes. Runtime acceptance pending.
