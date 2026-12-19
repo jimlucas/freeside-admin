@@ -129,4 +129,43 @@ is_deeply(Freeside::Admin::Package::display_location(999,\%locations,100,200),
   {locationnum=>999,location=>undef,location_source=>'unavailable'},'dangling or foreign location is not substituted or exposed');
 is_deeply(Freeside::Admin::Package::display_location(0,{},100,200),
   {locationnum=>0,location=>undef,location_source=>'unassigned'},'missing owned addresses safely handled');
+# Grouped location header: all non-cancelled packages (including suspended
+# and unbilled) and primary addresses protect a location, even if not shown.
+my $protected=Freeside::Admin::Package::protected_locations(1,2,
+  rec(locationnum=>3,cancel=>0,status=>'active'),
+  rec(locationnum=>4,cancel=>0,status=>'suspended'),
+  rec(locationnum=>5,cancel=>0,status=>'not yet billed'),
+  rec(locationnum=>6,cancel=>123456,status=>'cancelled'),
+  rec(locationnum=>0,cancel=>0));
+is_deeply($protected,{1=>1,2=>1,3=>1,4=>1,5=>1},'primary and all non-cancelled package addresses protected');
+{ package TestHeaderLocation;
+  sub new { my ($class,%f)=@_; bless \%f,$class }
+  sub locationnum { $_[0]->{id} }
+  sub locationname { $_[0]->{manual} }
+  sub disabled { $_[0]->{disabled} }
+  sub label_prefix { my ($self,%opt)=@_; die 'missing native customer context' unless $opt{cust_main}; $self->{prefix} }
+  sub location_label { my ($self,%opt)=@_; die 'wrong native address options' unless $opt{no_prefix} && $opt{join_string} eq ', '; $self->{address} }
+}
+my $loc=TestHeaderLocation->new(id=>6,manual=>'SITE-42',prefix=>'SITE-42',address=>"123 Test Street,\nJohnstown PA 15902",disabled=>0);
+my $header=Freeside::Admin::Package::location_header($loc,rec(),1,$protected);
+is_deeply($header,{header_label=>'SITE-42: 123 Test Street, Johnstown PA 15902',can_edit_location=>1,can_disable_location=>1},'manual prefix not duplicated; address single line; cancelled-only location eligible');
+$loc->{prefix}='';
+is(Freeside::Admin::Package::location_header($loc,rec(),1,$protected)->{header_label},'SITE-42: 123 Test Street, Johnstown PA 15902','manual ID remains visible even with native prefix off');
+$loc->{prefix}='USPAAG00006';
+is(Freeside::Admin::Package::location_header($loc,rec(),1,$protected)->{header_label},'USPAAG00006 · SITE-42: 123 Test Street, Johnstown PA 15902','distinct configured generated prefix and custom ID both retained');
+$loc->{manual}='0';$loc->{prefix}='';
+is(Freeside::Admin::Package::location_header($loc,rec(),1,$protected)->{header_label},'0: 123 Test Street, Johnstown PA 15902','defined zero site ID retained');
+$loc->{manual}='';
+is(Freeside::Admin::Package::location_header($loc,rec(),1,$protected)->{header_label},'123 Test Street, Johnstown PA 15902','unlabelled address has no colon prefix');
+for my $id (1,2,3,4,5) {
+  $loc->{id}=$id;
+  $header=Freeside::Admin::Package::location_header($loc,rec(),1,$protected);
+  is_deeply([@$header{qw(can_edit_location can_disable_location)}],[1,0],"protected location $id can edit but not disable");
+}
+$loc->{id}=6;
+$header=Freeside::Admin::Package::location_header($loc,rec(),0,$protected);
+is_deeply([@$header{qw(can_edit_location can_disable_location)}],[0,0],'no Change customer package right hides both actions');
+$loc->{disabled}=1;
+$header=Freeside::Admin::Package::location_header($loc,rec(),1,$protected);
+is_deeply([@$header{qw(can_edit_location can_disable_location)}],[0,0],'already disabled location hides both actions');
 done_testing();

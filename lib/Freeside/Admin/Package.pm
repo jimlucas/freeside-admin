@@ -74,6 +74,39 @@ sub display_location {
   return { locationnum=>0,location=>undef,location_source=>'unassigned' };
 }
 
+# Mirror the legacy locations.html display guard: a non-cancelled package
+# (including suspended/unbilled) or primary billing/service address protects
+# the location from disabling. Never call disable_if_unused: it writes.
+sub protected_locations {
+  my ($bill,$ship,@packages)=@_;
+  my %protected=map { $_=>1 } grep {$_} ($bill,$ship);
+  for my $p (@packages) {
+    my $id=$p->locationnum;
+    $protected{$id}=1 if $id && !$p->get('cancel');
+  }
+  return \%protected;
+}
+
+sub location_header {
+  my ($loc,$customer,$can_change,$protected)=@_;
+  my $id=$loc->locationnum;
+  # Native label_prefix honors cust_location-label_prefix. Always include a
+  # defined manual locationname as specifically requested, even if the legacy
+  # prefix is off or a different generated site ID is configured.
+  my $prefix=$loc->label_prefix(cust_main=>$customer)//'';
+  my $manual=$loc->locationname//'';
+  my $address=$loc->location_label(no_prefix=>1,join_string=>', ',cust_main=>$customer)//'';
+  for ($prefix,$manual,$address) { s/\s+/ /g; s/^ | $//g; }
+  my $site=join(' · ',grep {length} ($prefix,$manual ne $prefix?$manual:''));
+  my $label=length($site) ? $site.(length($address)?': '.$address:'') : $address;
+  my $editable=$can_change && $id && !$loc->disabled;
+  return {
+    header_label=>$label,
+    can_edit_location=>$editable?1:0,
+    can_disable_location=>$editable && !$protected->{$id}?1:0,
+  };
+}
+
 sub serialize {
   my ($p)=@_;
   my $definition=$p->part_pkg;

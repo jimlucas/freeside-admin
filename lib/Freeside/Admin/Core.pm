@@ -83,12 +83,22 @@ sub customer {
   # The workspace opts into display filtering. Preserve the original API
   # response for clients calling /customers/:id without a display option.
   if (defined $show_old) {
+    my $protected=Freeside::Admin::Package::protected_locations($r->bill_locationnum,$r->ship_locationnum,@packages);
     my ($visible,$older)=Freeside::Admin::Package::display_packages($show_old,time,@packages);
     @packages=@$visible;
     $out->{older_cancelled_count}=$older;
     $out->{package_display}=Freeside::Admin::Package::display_preferences($u,FS::Conf->new);
     $out->{package_display}{default_locationnum}=0+($r->ship_locationnum||0);
-    my %locations=map { $_->locationnum=>Freeside::Admin::Location::serialize($_) } $r->cust_location;
+    my $can_change=$u->access_right('Change customer package');
+    my %locations=map {
+      my $loc=$_;
+      $loc->locationnum=>+{
+        %{Freeside::Admin::Location::serialize($loc)},
+        ($out->{package_display}{group_by_location}
+          ? %{Freeside::Admin::Package::location_header($loc,$r,$can_change,$protected)}
+          : ())
+      }
+    } $r->cust_location;
     $out->{packages}=[map {
       +{ %{Freeside::Admin::Package::serialize($_)},
          %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum,$r->bill_locationnum)} }

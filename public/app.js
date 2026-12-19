@@ -113,10 +113,25 @@ function packageLocationGroups(packages,defaultLocation){
   return rank(a)-rank(b)||a.id-b.id;
  });
 }
+function packageLocationHeader(group){
+ const loc=group.location;
+ const address=loc?(loc.header_label||'No service address recorded'):(group.source==='unavailable'?'Service address unavailable':'No service address recorded');
+ const label=address+(loc?.disabled?' · Disabled location':'');
+ const heading=el('h2',label,'package-location-label');
+ heading.title=label;
+ const header=add(el('div',undefined,'package-location-header'),heading);
+ if(loc&&(loc.can_edit_location||loc.can_disable_location)){
+  const actions=el('div',undefined,'package-location-actions');
+  if(loc.can_edit_location)actions.append(serviceAction('Edit location','#'+loc.locationnum));
+  if(loc.can_disable_location)actions.append(serviceAction('Disable location','#'+loc.locationnum));
+  header.append(actions);
+ }
+ return header;
+}
 function renderPackages(out,packages,display){
  if(display.group_by_location){
   for(const group of packageLocationGroups(packages,display.default_locationnum)){
-   const section=add(el('section',undefined,'package-location-section'),add(el('div',undefined,'package-location-header'),el('h2','Service address'),packageAddress(group.location,group.source)));
+   const section=add(el('section',undefined,'package-location-section'),packageLocationHeader(group));
    for(const p of group.packages)section.append(packagePanel(p,display));
    out.append(section);
   }
