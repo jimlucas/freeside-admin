@@ -68,4 +68,34 @@ is(Freeside::Admin::Package::serialize($p)->{cancelled},1,'cancelled package fla
 $p->{part_pkg}=rec(pkg=>'No services',pkg_svc=>[]);
 $data=Freeside::Admin::Package::serialize($p);
 is_deeply($data->{service_definitions},[],'package with no service associations');
+# Package list filtering and ordering, including the calendar-month boundary.
+use Time::Local qw(timelocal);
+my $now=timelocal(0,0,12,31,7,2026); # August 31 -> February 28
+my $cutoff=timelocal(0,0,0,28,1,2026);
+is(Freeside::Admin::Package::cancellation_cutoff($now),$cutoff,'six-month cutoff clamps to last day of short month');
+is(Freeside::Admin::Package::cancellation_cutoff(timelocal(0,0,12,31,7,2028)),timelocal(0,0,0,29,1,2028),'cutoff handles leap day');
+sub test_pkg {
+  my ($id,$status,$cancel,$freq,$definition_freq)=@_;
+  rec(pkgnum=>$id,status=>$status,cancel=>$cancel,freq=>$freq,part_pkg=>rec(pkg=>'Test',freq=>$definition_freq));
+}
+my @packages=(
+  test_pkg(8,'one-time charge',0,0,1), # per-package override
+  test_pkg(4,'cancelled',$cutoff-1,1,1), # too old
+  test_pkg(3,'cancelled',$cutoff,1,1), # inclusive
+  test_pkg(2,'suspended',0,1,1),
+  test_pkg(9,'active',0,1,1),
+  test_pkg(1,'active',0,undef,1), # definition frequency fallback
+  test_pkg(7,'not yet billed',0,undef,0), # one-time even before billing
+  test_pkg(5,'cancelled',$cutoff+1,1,1),
+  test_pkg(6,'cancelled',$cutoff+1,0,1), # cancelled one-time
+);
+my ($visible,$older)=Freeside::Admin::Package::display_packages(0,$now,@packages);
+is_deeply([map { $_->pkgnum } @$visible],[1,9,2,3,5,6,7,8],'active, other recurring, recent cancelled, one-time ordering; old cancellation excluded');
+is($older,1,'one older cancelled package counted');
+($visible,$older)=Freeside::Admin::Package::display_packages(1,$now,@packages);
+is_deeply([map { $_->pkgnum } @$visible],[1,9,2,3,4,5,6,7,8],'show older restores cancelled history in correct group');
+is($older,1,'older count remains stable with toggle');
+($visible,$older)=Freeside::Admin::Package::display_packages(0,$now,test_pkg(4,'cancelled',$cutoff-1,1,1));
+is_deeply($visible,[],'only old cancelled packages yields empty list');
+is($older,1,'empty visible list still offers older history');
 done_testing();

@@ -4,7 +4,7 @@ const money=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'
 let generation=0,page=1;
 let session=sessionStorage.getItem('freeside-admin-session')||'';
 let basic='';
-function clearSession(){showDisabled=false;advancedValues={};advancedSubmitted=false;advancedSort='name';advancedDirection='asc';advancedSize='50';session='';basic='';sessionStorage.removeItem('freeside-admin-session');document.querySelector('#employee-name').textContent='Profile';}
+function clearSession(){showDisabled=false;showOlderPackages=false;advancedValues={};advancedSubmitted=false;advancedSort='name';advancedDirection='asc';advancedSize='50';session='';basic='';sessionStorage.removeItem('freeside-admin-session');document.querySelector('#employee-name').textContent='Profile';}
 function loginScreen(message='Sign in to Freeside Admin'){++generation;view.replaceChildren();const form=el('form',undefined,'panel'),user=el('input'),pass=el('input'),submit=el('button','Sign in'),status=el('p',message);user.placeholder='Username';user.autocomplete='username';user.required=true;pass.type='password';pass.placeholder='Password';pass.autocomplete='current-password';pass.required=true;submit.type='submit';add(form,el('h1','Sign in'),status,add(el('label'),el('span','Username'),user),add(el('label'),el('span','Password'),pass),submit);view.append(form);form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const auth='Basic '+btoa(String.fromCharCode(...new TextEncoder().encode(user.value+':'+pass.value)));const r=await fetch('api/login',{method:'POST',headers:{Authorization:auth},cache:'no-store'});if(!r.ok)throw Error('Sign in failed (HTTP '+r.status+')');const d=await r.json();if(d.username!==user.value)throw Error('Apache returned a different employee identity. Use a private browser window.');session=d.token;basic=auth;document.querySelector('#employee-name').textContent=d.username;sessionStorage.setItem('freeside-admin-session',session);pass.value='';render()}catch(e){status.textContent=e.message;pass.value=''}finally{submit.disabled=false}})}
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
 function add(parent,...children){parent.append(...children);return parent}
@@ -40,41 +40,51 @@ function advancedForm(agents,out){
  form.addEventListener('submit',e=>{e.preventDefault();advancedValues=Object.fromEntries(new FormData(form));advancedSubmitted=true;page=1;render()});out.append(form);
 }
 function advancedPagination(d){const size=el('select');size.setAttribute('aria-label','Results per page');for(const n of ['25','50','100']){const o=el('option',n);o.value=n;size.append(o)}size.value=advancedSize;size.addEventListener('change',()=>{advancedSize=size.value;page=1;render()});return add(el('div',undefined,'advanced-pagination'),add(el('label'),el('span','Results per page'),size),button('Previous',()=>{page--;render()},page===1),el('span','Page '+d.page),button('Next',()=>{page++;render()},!d.more))}
-let showDisabled=false;
+let showDisabled=false,showOlderPackages=false;
 function dateText(n){return n?new Date(n*1000).toLocaleDateString():'Not recorded'}
 function details(items){const dl=el('dl',undefined,'workspace-details');for(const [k,v] of items){dl.append(el('dt',k),el('dd',v===undefined||v===null||v===''?'—':String(v)))}return dl}
 function addressPanel(title,l){const p=add(el('div',undefined,'panel'),el('h2',title));if(!l)return add(p,el('p','No location recorded','muted'));if(l.locationname)p.append(el('strong',l.locationname));for(const line of [l.address1,l.address2,[l.city,l.state].filter(Boolean).join(', ')+' '+(l.zip||''),l.country].filter(x=>x&&x.trim()))p.append(el('div',line));p.append(el('p','Location #'+l.locationnum+(l.disabled?' · Disabled':''),'muted'));return p}
 function locationTable(rows){const t=el('table'),h=el('tr');for(const v of ['Location','Street address','City','State','ZIP','Country'])h.append(el('th',v));t.append(add(el('thead'),h));const b=el('tbody');for(const l of rows)b.append(add(el('tr'),...[(l.locationname?l.locationname+' · ':'')+'#'+l.locationnum,[l.address1,l.address2].filter(Boolean).join(', '),l.city,l.state,l.zip,l.country].map(v=>el('td',v))));t.append(b);return add(el('div',undefined,'panel workspace-table'),rows.length?t:el('p','No locations in this category.','muted'))}
 function accountContact(c){return add(el('div',undefined,'panel'),el('h2','Account contact'),details([['Name',c.name||c.contact],...(c.phones||[]).map(p=>[p.type,p.number]),['Invoice email',(c.emails||[]).join(', ')]]))}
+function serviceAction(label,context){
+ const action=el('button',label,'service-action');
+ action.type='button';action.disabled=true;
+ action.title='Unavailable in read-only mode';
+ action.setAttribute('aria-label',label+' '+context+' (read-only)');
+ return action;
+}
 function packagePanel(p){
- const panel=add(el('div',undefined,'panel'),el('h2',p.name),el('p','#'+p.id+' · '+p.status+(p.quantity>1?' · Package quantity: '+p.quantity:''),'muted'));
- panel.append(el('h3','Associated services'));
- if(p.cancelled)panel.append(el('p','Cancelled package — provisioning unavailable.','muted'));
- if(!p.service_definitions.length)return add(panel,el('p','No configured or provisioned services.','muted'));
+ const meta=add(el('div',undefined,'package-meta'),el('h2',p.name),el('p','#'+p.id+' · '+p.status,'muted'));
+ if(p.quantity>1)meta.append(el('p','Package quantity: '+p.quantity,'muted'));
+ if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+dateText(p.cancel_date),'muted'));
+ const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
+ const panel=add(el('div',undefined,'panel package-row'),meta,services);
+ if(!p.service_definitions.length){services.append(el('p','No configured or provisioned services.','muted'));return panel}
  const grouped=new Map();
  for(const svc of p.services){
   if(!grouped.has(svc.svcpart))grouped.set(svc.svcpart,[]);
   grouped.get(svc.svcpart).push(svc);
  }
- const t=el('table',undefined,'service-capacity'),head=el('tr'),body=el('tbody');
- for(const label of ['Service definition','Provisioned','Allowed','Remaining']){
+ const t=el('table',undefined,'package-service-table'),head=el('tr'),body=el('tbody');
+ for(const label of ['Provisioned / allowed','Service','Actions']){
   const h=el('th',label);h.scope='col';head.append(h);
  }
- t.append(add(el('thead'),head),body);
+ t.append(add(el('thead',undefined,'package-service-head'),head),body);
  for(const d of p.service_definitions){
-  const name=add(el('th',undefined,'service-definition'),el('strong',d.name),el('div',d.svcdb+' · Definition #'+d.svcpart,'muted'));
-  name.scope='row';
-  if(!d.configured)name.append(el('div','No longer configured for this package','muted'));
+  const name=add(el('th',undefined,'package-service-name'),el('strong',d.name));name.scope='row';
+  if(!d.configured)name.append(el('div','No longer configured','muted'));
   else if(d.provisioned>d.allowed)name.append(el('div','Over configured allowance','muted'));
-  const services=grouped.get(d.svcpart)||[];
-  if(services.length){
-   const list=el('ul',undefined,'package-services');
-   for(const svc of services)list.append(el('li',(svc.label?svc.label+' · ':'')+'#'+svc.id));
-   name.append(list);
-  }else name.append(el('div','Not provisioned','muted'));
-  body.append(add(el('tr'),name,el('td',String(d.provisioned)),el('td',String(d.allowed)),el('td',p.cancelled?'—':String(d.remaining),!p.cancelled&&d.remaining>0?'service-remaining':'')));
+  const actions=el('td',undefined,'package-service-actions');
+  if(!p.cancelled&&d.remaining>0)actions.append(serviceAction('Add',d.name));
+  body.append(add(el('tr',undefined,'package-service-definition'),el('td','('+d.provisioned+'/'+d.allowed+')','package-service-count'),name,actions));
+  for(const svc of grouped.get(d.svcpart)||[]){
+   const detail=add(el('td',undefined,'package-service-instance'),el('span',svc.label||'Service #'+svc.id));
+   if(svc.label)detail.append(el('span',' · #'+svc.id,'muted'));
+   body.append(add(el('tr',undefined,'package-service-detail'),el('td'),detail,add(el('td',undefined,'package-service-actions'),serviceAction('Edit','service #'+svc.id),serviceAction('Delete','service #'+svc.id))));
+  }
  }
- return add(panel,add(el('div',undefined,'workspace-table'),t));
+ services.append(add(el('div',undefined,'workspace-table'),t));
+ return panel;
 }
 function customerWorkspace(out,id,tab,response){
  const d=response.data,c=response.summary;
@@ -85,7 +95,17 @@ function customerWorkspace(out,id,tab,response){
  else if(tab==='contacts'){out.append(accountContact(d.account));for(const c of d.contacts){out.append(add(el('div',undefined,'panel'),el('h2',c.name),details([['Contact class',c.class],['Email',c.emails.join(', ')],...c.phones.map(p=>['Telephone',[p.countrycode?'+'+p.countrycode:'',p.number,p.extension?'ext. '+p.extension:''].filter(Boolean).join(' ')]),['Self-service access',c.selfservice?'Enabled':'Disabled'],['Invoice recipient',c.invoice==null?'Not available':c.invoice?'Yes':'No'],['Message recipient',c.message==null?'Not available':c.message?'Yes':'No']])))}if(!d.contacts.length)out.append(el('p','No additional contact records.','muted'))}
  else if(tab==='locations'){add(out,add(el('div',undefined,'workspace-grid'),addressPanel('Active billing address',d.billing),addressPanel('Default service address',d.service)),el('h2','Additional active service addresses'),locationTable(d.active));const toggle=button(showDisabled?'Hide deactivated service addresses':'Show deactivated service addresses',()=>{showDisabled=!showDisabled;render()});toggle.className='workspace-link';toggle.setAttribute('aria-expanded',String(showDisabled));out.append(toggle);if(showDisabled)add(out,el('h2','Deactivated service addresses'),locationTable(d.disabled))}
  else if(tab==='notes'){if(d.comments)add(out,add(el('div',undefined,'panel'),el('h2','Account comments'),el('div',d.comments,'note-text')));for(const n of d.notes)add(out,add(el('div',undefined,'panel'),el('h2',(n.sticky?'Pinned · ':'')+(n.class||'Customer note')),el('p',[dateText(n.date),n.author].filter(Boolean).join(' · '),'muted'),formattedNote(n.comments)));if(!d.notes.length&&!d.comments)out.append(el('p','No customer notes.','muted'))}
- else if(tab==='packages'||tab==='services'){for(const p of d.packages)out.append(packagePanel(p));if(!d.packages.length)out.append(el('p','No packages.','muted'))}
+ else if(tab==='packages'||tab==='services'){
+  const controls=el('div',undefined,'package-controls');
+  controls.append(el('p','Service actions are disabled in read-only mode.','muted'));
+  if(d.older_cancelled_count||showOlderPackages){
+   const toggle=button((showOlderPackages?'Hide':'Show')+' older cancelled packages ('+d.older_cancelled_count+')',()=>{showOlderPackages=!showOlderPackages;render()});
+   toggle.className='workspace-link';toggle.setAttribute('aria-expanded',String(showOlderPackages));controls.append(toggle);
+  }
+  out.append(controls);
+  for(const p of d.packages)out.append(packagePanel(p));
+  if(!d.packages.length)out.append(el('p',d.older_cancelled_count&&!showOlderPackages?'No packages within the default display period.':'No packages.','muted'));
+ }
  else out.append(el('p','Detailed '+tab+' information is planned for a future release.','muted'));
 }
 async function render(){if(!session){loginScreen();return}const token=++generation,route=location.hash.slice(1)||'dashboard';document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});view.replaceChildren(el('p','Loading…','muted'));const out=el('div');try{const profile=await api('profile');if(token!==generation)return;document.querySelector('#employee-name').textContent=profile.username;
@@ -93,7 +113,7 @@ if(route==='profile'){const d=profile;add(out,el('h1','Employee profile'),card('
 else if(route==='dashboard'){const d=await api('dashboard');add(out,el('h1','Operations dashboard'),el('p','Accounts visible to your employee profile','muted'),add(el('div',undefined,'cards'),card('Customers',d.count),card('Positive account balances',money(d.owed))),el('h2','Recent customers'),table(d.recent))}
 else if(route==='advanced-customers'){const agents=await api('advanced-agents');add(out,el('h1','Advanced Customer Search'),el('p','Combine criteria to narrow customer accounts.','muted'));advancedForm(agents,out);if(advancedSubmitted){const d=await api('advanced-customers?'+new URLSearchParams({...advancedValues,page,sort:advancedSort,direction:advancedDirection,size:advancedSize}));add(out,el('h2','Search results'),table(d.rows,true),advancedPagination(d))}}
 else if(route==='customers'){const d=await api('customers?'+new URLSearchParams({q:search.value,page}));add(out,el('h1','Customers'),table(d.rows),add(el('div'),button('Previous',()=>{page--;render()},page===1),el('span',' Page '+d.page+' '),button('Next',()=>{page++;render()},!d.more)))}
-else if(/^customer\/[0-9]+(?:\/(?:overview|contacts|locations|notes|packages|services|billing|history))?$/.test(route)){const [,id,requested='overview']=route.split('/');const tab=requested==='services'?'packages':requested;const d=await api('customers/'+id+'/workspace/'+tab+(tab==='locations'&&showDisabled?'?disabled=1':''));customerWorkspace(out,id,tab,d)} 
+else if(/^customer\/[0-9]+(?:\/(?:overview|contacts|locations|notes|packages|services|billing|history))?$/.test(route)){const [,id,requested='overview']=route.split('/');const tab=requested==='services'?'packages':requested;const d=await api('customers/'+id+'/workspace/'+tab+(tab==='locations'&&showDisabled?'?disabled=1':tab==='packages'&&showOlderPackages?'?show_old=1':''));customerWorkspace(out,id,tab,d)} 
 else{add(out,el('h1',({billing:'Billing',services:'Services',operations:'Operations'})[route]||'Page not found'),el('p','Dedicated module planned for a future release. Customer balances and services are available from customer records.'))}
 }catch(e){out.replaceChildren(el('h1','Unable to load data'),el('p',e.message),button('Retry',render))}if(token===generation)view.replaceChildren(out)}
-let timer;search.addEventListener('input',()=>{page=1;clearTimeout(timer);timer=setTimeout(()=>{if(location.hash!=='#customers')location.hash='customers';else render()},300)});window.addEventListener('hashchange',()=>{page=1;showDisabled=false;render()});document.querySelector('#menu').addEventListener('click',e=>{document.body.classList.toggle('collapsed');e.currentTarget.setAttribute('aria-expanded',String(!document.body.classList.contains('collapsed')))});const root=document.documentElement;try{root.dataset.theme=localStorage.getItem('theme')||'light'}catch{}async function logout(){++generation;try{const r=await fetch('api/logout',{method:'POST',headers:{'X-Freeside-Session':session,...(basic?{Authorization:basic}:{})}});if(!r.ok)throw Error('Logout could not be confirmed (HTTP '+r.status+')');clearSession();loginScreen('Signed out of Freeside Admin')}catch(e){view.replaceChildren(el('p',e.message),button('Retry logout',logout))}}render();
+let timer;search.addEventListener('input',()=>{page=1;clearTimeout(timer);timer=setTimeout(()=>{if(location.hash!=='#customers')location.hash='customers';else render()},300)});window.addEventListener('hashchange',()=>{page=1;showDisabled=false;showOlderPackages=false;render()});document.querySelector('#menu').addEventListener('click',e=>{document.body.classList.toggle('collapsed');e.currentTarget.setAttribute('aria-expanded',String(!document.body.classList.contains('collapsed')))});const root=document.documentElement;try{root.dataset.theme=localStorage.getItem('theme')||'light'}catch{}async function logout(){++generation;try{const r=await fetch('api/logout',{method:'POST',headers:{'X-Freeside-Session':session,...(basic?{Authorization:basic}:{})}});if(!r.ok)throw Error('Logout could not be confirmed (HTTP '+r.status+')');clearSession();loginScreen('Signed out of Freeside Admin')}catch(e){view.replaceChildren(el('p',e.message),button('Retry logout',logout))}}render();

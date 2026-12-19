@@ -41,3 +41,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.8 (development)
 - Packages now display configured service definitions, including those not yet provisioned, and native service labels/IDs beneath their definitions. Show provisioned, allowed and remaining counts, scaled by customer package quantity and including linked service add-ons. Retain existing services no longer configured and show over-allowance conditions; cancelled packages are not provisionable. Read-only; no note, schema, or authorization changes. Runtime acceptance pending.
+
+## 0.2.9 (development)
+- Packages default to all non-cancelled packages plus cancellations within six calendar months, with a toggle for older cancelled records. Active recurring packages first, other non-cancelled recurring packages next, cancelled recurring packages next, and one-time packages last. Compact two-column package/service layout with (provisioned/allowed), service definition, associated instances, and disabled Add/Edit/Delete placeholders. No write endpoints or note changes. Runtime acceptance pending.

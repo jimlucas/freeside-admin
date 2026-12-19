@@ -23,7 +23,7 @@ sub workspace {
   elsif ($tab eq 'locations') { $data=Freeside::Admin::Location::locations($r,$show); }
   elsif ($tab eq 'notes') {
     $data={comments=>$r->comments,notes=>[map {+{id=>0+$_->notenum,date=>0+($_->_date||0),author=>$_->otaker,class=>$_->classname,comments=>$_->comments,sticky=>$_->sticky?1:0}} $r->notes(0)]};
-  } elsif ($tab eq 'packages' || $tab eq 'services') { $data=Freeside::Admin::Core::customer($u,$id); }
+  } elsif ($tab eq 'packages' || $tab eq 'services') { $data=Freeside::Admin::Core::customer($u,$id,$show?1:0); }
   else { $data={}; }
   return {summary=>$summary,data=>$data};
 }

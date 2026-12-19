@@ -70,14 +70,22 @@ sub dashboard {
 }
 sub customers { Freeside::Admin::CustomerSearch::customers(@_) }
 sub customer {
-  my ($u,$id)=@_;
+  my ($u,$id,$show_old)=@_;
   return unless $id =~ /\A[0-9]{1,10}\z/;
   my $where=scope($u);
   my ($allowed)=dbh()->selectrow_array("SELECT custnum FROM cust_main WHERE ($where) AND custnum=?",undef,$id);
   return unless $allowed;
   my $r=record($allowed) or return;
   my $out=summary($r);
-  $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } $r->all_pkgs];
+  my @packages=$r->all_pkgs;
+  # The workspace opts into display filtering. Preserve the original API
+  # response for clients calling /customers/:id without a display option.
+  if (defined $show_old) {
+    my ($visible,$older)=Freeside::Admin::Package::display_packages($show_old,time,@packages);
+    @packages=@$visible;
+    $out->{older_cancelled_count}=$older;
+  }
+  $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];
   $out;
 }
 1;

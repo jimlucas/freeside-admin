@@ -22,3 +22,6 @@ FREESIDE_3_BRANCH uses CKEditor for notes and HTML::Defang in legacy display. Ad
 
 ### Package capacity (0.2.8)
 Uses Freeside 3.93's native part_pkg->pkg_svc (effective nonzero service allowances, including service-linked packages) and cust_pkg->cust_svc (current instances). Remaining is max(0, (customer package quantity or 1) * effective configured quantity - provisioned count), matching cust_pkg->part_svc. Instances removed from package configuration remain visible. Existing View customer and agent scope checks and read-only guard are unchanged. No provisioning endpoints or database changes. Runtime acceptance pending.
+
+### Package display filtering (0.2.9)
+The customer workspace packages endpoint filters before serializing service details, using an inclusive local-date cutoff six calendar months ago. The show_old=1 query option restores older cancellations; the direct /customers/:id API keeps its original unfiltered package list. One-time classification uses the customer package frequency override or native definition frequency. View customer/agent scope and read-only database enforcement are unchanged.
