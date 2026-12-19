@@ -38,5 +38,7 @@ function formattedNote(value) {
     parent.append(target);
   }
   for(const child of template.content.childNodes)copy(child,result,0);
+  // Keep literal line breaks in notes with no rendered HTML elements.
+  if (!result.firstElementChild) result.classList.remove('rich-note');
   return result;
 }

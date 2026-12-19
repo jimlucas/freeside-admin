@@ -34,3 +34,7 @@ The authoritative source is [jimlucas/Freeside, FREESIDE_3_BRANCH](https://githu
 
 ### 0.2.6 acceptance and refinements (2026-12-06)
 User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Notes 4 pass, 1 N/A; General 4 pass, 1 design issue (separate Packages/Services tabs). Total 28 pass, 2 N/A, 1 design correction. Consolidated services beneath packages; legacy services route maps to packages. CKEditor note HTML rendered using inert parsing and strict DOM reconstruction, restricted CSS, no external dependencies; account comments remain plain text as in legacy. Retest pending.
+
+## 0.2.7 (development)
+- Supplemental v0.2.6 acceptance: 18 passed, 1 failed (paragraphs and line breaks). User confirmed that inherited `white-space: pre-wrap` caused duplicate line breaks and displaced list markers; a browser override to `normal` resolved both.
+- Render rich customer notes with normal HTML whitespace, retaining `pre-wrap` for text-only notes and account comments. HTML sanitization, stored notes, packages and services are unchanged. Targeted runtime regression acceptance pending.
