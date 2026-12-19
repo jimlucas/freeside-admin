@@ -25,3 +25,6 @@ Uses Freeside 3.93's native part_pkg->pkg_svc (effective nonzero service allowan
 
 ### Package display filtering (0.2.9)
 The customer workspace packages endpoint filters before serializing service details, using an inclusive local-date cutoff six calendar months ago. The show_old=1 query option restores older cancellations; the direct /customers/:id API keeps its original unfiltered package list. One-time classification uses the customer package frequency override or native definition frequency. View customer/agent scope and read-only database enforcement are unchanged.
+
+### Native display settings (0.2.10)
+The Packages workspace reads the authenticated employee's option('show_pkgnum') and FS::Conf->exists('cust_pkg-group_by_location') on each request, as in the Freeside 3.93 legacy package view. Do not substitute invoice_sections (invoice formatting). Addresses come from the scoped customer's native cust_location records, matched by cust_pkg.locationnum; missing assignments use owned ship/bill locations where available. No configuration or employee records are written. For future display changes, inspect the legacy renderer, native configuration definitions and employee options before implementing or changing defaults; document the mapping and test both enabled and disabled values.

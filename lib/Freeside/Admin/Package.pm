@@ -45,6 +45,35 @@ sub display_packages {
   return (\@visible,$older);
 }
 
+# Respect the same display preferences used by the legacy package view:
+# packages/section.html and view/cust_main/packages.html, FREESIDE_3_BRANCH.
+sub display_preferences {
+  my ($employee,$conf)=@_;
+  return {
+    show_pkgnum=>$employee->option('show_pkgnum')?1:0,
+    group_by_location=>$conf->exists('cust_pkg-group_by_location')?1:0,
+  };
+}
+
+# The location map contains only the scoped customer's own locations.
+# A missing assignment uses the native shipping/billing fallback order;
+# a dangling or foreign location reference must not reveal another address.
+sub display_location {
+  my ($locationnum,$locations,$ship,$bill)=@_;
+  my $id=0+($locationnum||0);
+  if ($id) {
+    return { locationnum=>$id,location=>$locations->{$id},
+             location_source=>$locations->{$id}?'assigned':'unavailable' };
+  }
+  if ($ship && $locations->{$ship}) {
+    return { locationnum=>0,location=>$locations->{$ship},location_source=>'default_service' };
+  }
+  if ($bill && $locations->{$bill}) {
+    return { locationnum=>0,location=>$locations->{$bill},location_source=>'default_billing' };
+  }
+  return { locationnum=>0,location=>undef,location_source=>'unassigned' };
+}
+
 sub serialize {
   my ($p)=@_;
   my $definition=$p->part_pkg;

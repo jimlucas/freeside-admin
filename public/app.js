@@ -53,8 +53,19 @@ function serviceAction(label,context){
  action.setAttribute('aria-label',label+' '+context+' (read-only)');
  return action;
 }
-function packagePanel(p){
- const meta=add(el('div',undefined,'package-meta'),el('h2',p.name),el('p','#'+p.id+' · '+p.status,'muted'));
+function packageAddress(location,source){
+ const address=el('div',undefined,'package-address');
+ if(!location)return add(address,el('div',source==='unavailable'?'Service address unavailable':'No service address recorded','muted'));
+ if(location.locationname)address.append(el('div',location.locationname,'package-location-name'));
+ for(const line of [location.address1,location.address2,[location.city,location.state].filter(Boolean).join(', ')+(location.zip?' '+location.zip:''),location.country].filter(v=>v&&v.trim()))address.append(el('div',line));
+ if(location.disabled)address.append(el('div','Disabled location','muted'));
+ return address;
+}
+function packagePanel(p,display={}){
+ const heading=add(el('div',undefined,'package-heading'),el('h2',(display.show_pkgnum?p.id+': ':'')+p.name),el('span',p.status,'package-status'));
+ const meta=add(el('div',undefined,'package-meta'),heading);
+ if(!display.group_by_location)meta.append(add(el('div',undefined,'package-address-block'),el('h3','Service address'),packageAddress(p.location,p.location_source)));
+ if(p.location_source==='default_service'||p.location_source==='default_billing')meta.append(el('p',p.location_source==='default_service'?'Using default service address (no assigned location)':'Using billing address (no assigned location)','muted'));
  if(p.quantity>1)meta.append(el('p','Package quantity: '+p.quantity,'muted'));
  if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+dateText(p.cancel_date),'muted'));
  const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
@@ -86,6 +97,31 @@ function packagePanel(p){
  services.append(add(el('div',undefined,'workspace-table'),t));
  return panel;
 }
+function packageLocationGroups(packages,defaultLocation){
+ const groups=new Map();
+ for(const p of packages){
+  const id=Number(p.location?.locationnum||p.locationnum||0);
+  const key=p.location?'location:'+id:'missing:'+id;
+  if(!groups.has(key))groups.set(key,{id,location:p.location,source:p.location_source,packages:[],active:false});
+  const g=groups.get(key);
+  g.packages.push(p);if(!p.cancelled)g.active=true;
+ }
+ // Default service location first, then locations with non-cancelled packages.
+ // Within each group the server's existing package ordering is preserved.
+ return [...groups.values()].sort((a,b)=>{
+  const rank=g=>g.location&&g.id===Number(defaultLocation)?0:g.active?1:2;
+  return rank(a)-rank(b)||a.id-b.id;
+ });
+}
+function renderPackages(out,packages,display){
+ if(display.group_by_location){
+  for(const group of packageLocationGroups(packages,display.default_locationnum)){
+   const section=add(el('section',undefined,'package-location-section'),add(el('div',undefined,'package-location-header'),el('h2','Service address'),packageAddress(group.location,group.source)));
+   for(const p of group.packages)section.append(packagePanel(p,display));
+   out.append(section);
+  }
+ }else for(const p of packages)out.append(packagePanel(p,display));
+}
 function customerWorkspace(out,id,tab,response){
  const d=response.data,c=response.summary;
  add(out,link('← Customers','#customers'),el('h1',c.name),el('p','Customer #'+id,'muted'),add(el('div',undefined,'cards'),card('Status',c.status),card('Account balance',money(c.balance))));
@@ -103,7 +139,7 @@ function customerWorkspace(out,id,tab,response){
    toggle.className='workspace-link';toggle.setAttribute('aria-expanded',String(showOlderPackages));controls.append(toggle);
   }
   out.append(controls);
-  for(const p of d.packages)out.append(packagePanel(p));
+  renderPackages(out,d.packages,d.package_display||{});
   if(!d.packages.length)out.append(el('p',d.older_cancelled_count&&!showOlderPackages?'No packages within the default display period.':'No packages.','muted'));
  }
  else out.append(el('p','Detailed '+tab+' information is planned for a future release.','muted'));

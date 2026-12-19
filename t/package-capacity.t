@@ -98,4 +98,35 @@ is($older,1,'older count remains stable with toggle');
 ($visible,$older)=Freeside::Admin::Package::display_packages(0,$now,test_pkg(4,'cancelled',$cutoff-1,1,1));
 is_deeply($visible,[],'only old cancelled packages yields empty list');
 is($older,1,'empty visible list still offers older history');
+# Native display preferences and location resolution.
+{ package TestEmployee;
+  sub new { bless {value=>$_[1]},$_[0] }
+  sub option { die 'wrong preference' unless $_[1] eq 'show_pkgnum'; $_[0]->{value} }
+}
+{ package TestConf;
+  sub new { bless {value=>$_[1]},$_[0] }
+  sub exists { die 'wrong configuration' unless $_[1] eq 'cust_pkg-group_by_location'; $_[0]->{value} }
+}
+for my $show (0,1) {
+  for my $group (0,1) {
+    is_deeply(Freeside::Admin::Package::display_preferences(TestEmployee->new($show),TestConf->new($group)),
+      {show_pkgnum=>$show,group_by_location=>$group},"native preferences: show=$show group=$group");
+  }
+}
+is_deeply(Freeside::Admin::Package::display_preferences(TestEmployee->new(undef),TestConf->new(undef)),
+  {show_pkgnum=>0,group_by_location=>0},'unset preferences default off');
+my $ship={locationnum=>100,address1=>'Default service'};
+my $bill={locationnum=>200,address1=>'Billing'};
+my $other={locationnum=>300,address1=>'Other service',disabled=>1};
+my %locations=(100=>$ship,200=>$bill,300=>$other);
+is_deeply(Freeside::Admin::Package::display_location(300,\%locations,100,200),
+  {locationnum=>300,location=>$other,location_source=>'assigned'},'assigned location takes precedence, including disabled locations');
+is_deeply(Freeside::Admin::Package::display_location(0,\%locations,100,200),
+  {locationnum=>0,location=>$ship,location_source=>'default_service'},'unassigned falls back to owned service address');
+is_deeply(Freeside::Admin::Package::display_location(undef,\%locations,999,200),
+  {locationnum=>0,location=>$bill,location_source=>'default_billing'},'billing fallback when no owned default service address');
+is_deeply(Freeside::Admin::Package::display_location(999,\%locations,100,200),
+  {locationnum=>999,location=>undef,location_source=>'unavailable'},'dangling or foreign location is not substituted or exposed');
+is_deeply(Freeside::Admin::Package::display_location(0,{},100,200),
+  {locationnum=>0,location=>undef,location_source=>'unassigned'},'missing owned addresses safely handled');
 done_testing();

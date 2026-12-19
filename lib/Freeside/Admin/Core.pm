@@ -8,8 +8,10 @@ use FS::CurrentUser;
 use FS::cust_main;
 use FS::cust_pkg;
 use FS::cust_svc;
+use FS::Conf;
 use Freeside::Admin::CustomerSearch;
 use Freeside::Admin::Package;
+use Freeside::Admin::Location;
 sub secret {
   open my $fh,'<','/dev/urandom' or die $!;
   read($fh,my $bytes,32)==32 or die 'random read failed';
@@ -84,8 +86,16 @@ sub customer {
     my ($visible,$older)=Freeside::Admin::Package::display_packages($show_old,time,@packages);
     @packages=@$visible;
     $out->{older_cancelled_count}=$older;
+    $out->{package_display}=Freeside::Admin::Package::display_preferences($u,FS::Conf->new);
+    $out->{package_display}{default_locationnum}=0+($r->ship_locationnum||0);
+    my %locations=map { $_->locationnum=>Freeside::Admin::Location::serialize($_) } $r->cust_location;
+    $out->{packages}=[map {
+      +{ %{Freeside::Admin::Package::serialize($_)},
+         %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum,$r->bill_locationnum)} }
+    } @packages];
+  } else {
+    $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];
   }
-  $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];
   $out;
 }
 1;

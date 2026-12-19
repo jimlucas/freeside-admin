@@ -44,3 +44,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.9 (development)
 - Packages default to all non-cancelled packages plus cancellations within six calendar months, with a toggle for older cancelled records. Active recurring packages first, other non-cancelled recurring packages next, cancelled recurring packages next, and one-time packages last. Compact two-column package/service layout with (provisioned/allowed), service definition, associated instances, and disabled Add/Edit/Delete placeholders. No write endpoints or note changes. Runtime acceptance pending.
+
+## 0.2.10 (development)
+- Honor native employee show_pkgnum (optional package number before the name) and global cust_pkg-group_by_location (location headers with packages beneath, or per-package service addresses when disabled). Status right-aligned on the package heading. Address lookup is restricted to the scoped customer's locations; no assignment falls back to the customer's default shipping then billing location if present. Preserve six-month cancellation filtering and package order within each location. Read-only; runtime acceptance pending.
