@@ -8,6 +8,7 @@ use Freeside::Admin::Core;
 use Freeside::Admin::AdvancedSearch;
 use Freeside::Admin::Customer;
 use Freeside::Admin::Reports;
+use Freeside::Admin::Navigation;
 my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
 die 'Invalid authentication mode' unless $mode eq 'apache' || $mode eq 'internal';
 my $proxy_secret = $ENV{FREESIDE_ADMIN_PROXY_SECRET} // '';
@@ -87,7 +88,12 @@ $api->post('/logout')->to(cb=>sub {
 $api->get('/profile')->to(cb=>sub {
   my $c=shift;
   my $u=$c->stash('employee');
-  $c->render(json=>{username=>$u->username,view_customer=>$u->access_right('View customer')?1:0});
+  respond($c,sub {
+    my $conf=FS::Conf->new;
+    my $reports=Freeside::Admin::ReportsCatalog::navigation(Freeside::Admin::Reports::entries($u,$conf));
+    return {username=>$u->username,view_customer=>$u->access_right('View customer')?1:0,
+      %{Freeside::Admin::Navigation::preferences($u,$conf,$reports)}};
+  });
 });
 my $customer_api=$api->under(sub {
   my $c=shift;
