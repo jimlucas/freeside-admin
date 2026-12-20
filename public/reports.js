@@ -7,40 +7,6 @@ function clearReportState(){reportState={};}
 function reportStatus(status){
  return ({native:'Native screen',related:'Related screen',pending:'Not yet ported',blocked:'Read-only restriction'})[status]||'Unavailable';
 }
-function reportsCatalog(out,entries){
- const title=el('h1','Reports');
- const filter=el('input');filter.type='search';filter.placeholder='Find a report';filter.setAttribute('aria-label','Find a report');
- const show=el('select');show.setAttribute('aria-label','Report availability');
- for(const [v,t] of [['all','All authorized reports'],['native','Native screens'],['pending','Not yet ported']]){
-  const option=el('option',t);option.value=v;show.append(option);
- }
- const controls=add(el('div',undefined,'report-toolbar'),filter,show);
- const results=el('div',undefined,'report-catalog');
- out.append(title,el('p','Browse customer, service, billing and financial reports available to your employee account.','muted'),controls,results);
- const update=()=>{
-  results.replaceChildren();
-  const q=filter.value.trim().toLowerCase();
-  const visible=entries.filter(e=>(!q||[e.category,e.title,e.description].some(v=>(v||'').toLowerCase().includes(q)))&&(show.value==='all'||e.status===show.value));
-  const groups=new Map();
-  for(const e of visible){
-   if(!groups.has(e.category))groups.set(e.category,[]);
-   groups.get(e.category).push(e);
-  }
-  for(const [name,list] of groups){
-   const section=add(el('section',undefined,'panel report-category'),el('h2',name));
-   for(const e of list){
-    const href=e.status==='related'?'#'+e.route:'#reports/'+e.id;
-    const a=link(e.title,href);
-    const row=add(el('div',undefined,'report-catalog-row'),a,el('span',reportStatus(e.status),'report-status report-status-'+e.status));
-    if(e.description)row.append(el('div',e.description,'muted report-description'));
-    section.append(row);
-   }
-   results.append(section);
-  }
-  if(!visible.length)results.append(el('p',entries.length?'No matching reports.':'No reports are available for your employee account.','muted'));
- };
- filter.addEventListener('input',update);show.addEventListener('change',update);update();
-}
 function reportForm(def,values){
  const form=el('form',undefined,'panel report-form'),grid=el('div',undefined,'advanced-grid');
  const make=(key,label,type,options,initial)=>{
@@ -173,9 +139,9 @@ function reportResults(out,def,state,data,token){
  out.append(panel);
 }
 async function renderReports(out,route,token){
- if(route==='reports'){reportsCatalog(out,await api('reports'));return}
+ if(route==='reports'){out.append(el('h1','Reports'),el('p','Select a report from the Reports navigation menu.','muted'));return}
  const id=route.split('/')[1],def=await api('reports/'+id);
- out.append(link('Reports','#reports'),el('h1',def.title),el('p',def.category,'muted'));
+ out.append(el('h1',def.title),el('p','Reports / '+def.category,'muted'));
  if(def.status!=='native'){
   const message=def.status==='blocked'?'This report involves operations excluded from the read-only development scope.':def.status==='related'?'The existing Admin screen covers some of this report’s functionality.':'The report has been inventoried, but its native form and result engine have not yet been implemented.';
   const panel=add(el('div',undefined,'panel'),el('h2',reportStatus(def.status)),el('p',message));
