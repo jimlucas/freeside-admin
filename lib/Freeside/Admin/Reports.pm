@@ -195,6 +195,87 @@ sub spec {
     my $pscope=$u->agentnums_sql(table=>'prospect_main');
     return {from=>'quotation LEFT JOIN cust_main ON cust_main.custnum=quotation.custnum LEFT JOIN prospect_main ON prospect_main.prospectnum=quotation.prospectnum',where=>["((quotation.custnum IS NOT NULL OR quotation.prospectnum IS NOT NULL) AND (quotation.custnum IS NULL OR $scope) AND (quotation.prospectnum IS NULL OR $pscope))"],fields=>[field('agentnum','Agent','agent','COALESCE(cust_main.agentnum,prospect_main.agentnum)'),date_field('date','Quotation date','quotation._date'),field('quotationnum','Quotation #','integer','quotation.quotationnum'),field('include_disabled','Include disabled quotations','checkbox',undef,undef,0)],cols=>[col('quotationnum','Quotation #','integer','quotation.quotationnum'),@cust,col('prospectnum','Prospect #','integer','quotation.prospectnum'),col('prospect','Prospect company','text','prospect_main.company'),col('date','Date','date','quotation._date'),col('description','Description','text','quotation.quotation_description'),col('close_date','Close date','date','quotation.close_date'),col('confidence','Confidence','integer','quotation.confidence')],order=>'date,quotationnum',note=>'Quotation metadata; setup/recurring quotation totals and their filters require a separate native implementation.'};
   }
+  if ($id eq 'payment-application' || $id eq 'credit-application') {
+    my $payment=$id eq 'payment-application';
+    my ($line,$app,$transaction,$appkey,$linekey,$txnkey,$amount)=
+      $payment ? qw(cust_bill_pay_pkg cust_bill_pay cust_pay billpaynum billpaypkgnum paynum paid)
+               : qw(cust_credit_bill_pkg cust_credit_bill cust_credit creditbillnum creditbillpkgnum crednum amount);
+    my $from="$line JOIN $app USING ($appkey) JOIN $transaction USING ($txnkey)"
+      ." JOIN cust_bill_pkg USING (billpkgnum) JOIN cust_bill ON cust_bill.invnum=cust_bill_pkg.invnum"
+      ." JOIN cust_main ON cust_main.custnum=cust_bill.custnum"
+      ." LEFT JOIN cust_pkg ON cust_pkg.pkgnum=cust_bill_pkg.pkgnum AND cust_pkg.custnum=cust_main.custnum"
+      ." LEFT JOIN part_pkg ON part_pkg.pkgpart=cust_pkg.pkgpart"
+      ." LEFT JOIN pkg_class ON pkg_class.classnum=part_pkg.classnum";
+    my $tax=q{CASE WHEN cust_bill_pkg.pkgnum=0 THEN 'tax' ELSE 'package' END};
+    return {from=>$from,where=>[$scope,"$transaction.custnum=cust_main.custnum","$app.invnum=cust_bill.invnum",
+      '(cust_bill_pkg.pkgnum=0 OR cust_pkg.pkgnum IS NOT NULL)'],
+      fields=>[@base,date_field('invoice_date','Invoice date','cust_bill._date'),
+        date_field('transaction_date',$payment?'Payment date':'Credit date',"$transaction._date"),
+        date_field('application_date','Application date',"$app._date"),
+        amount_field('amount',$payment?'Payment amount':'Credit amount',"$transaction.$amount"),
+        amount_field('applied','Applied amount',"$line.amount"),
+        field('usernum','Employee #','integer',"$transaction.usernum"),
+        field('classnum','Package class #','integer','part_pkg.classnum'),
+        field('line_type','Line type','select',$tax,[['','All'],['package','Package'],['tax','Tax']]),
+        ($conf->exists('enable_taxclasses')?field('taxclass','Tax class','text','part_pkg.taxclass'):())],
+      cols=>[col('record','Application line #','integer',"$line.$linekey"),@cust,
+        col('transaction_num',$payment?'Payment #':'Credit #','integer',"$transaction.$txnkey"),
+        col('transaction_date',$payment?'Payment date':'Credit date','date',"$transaction._date"),
+        col('amount','Original amount','money',"$transaction.$amount"),
+        col('applied','Applied amount','money',"$line.amount"),
+        col('invnum','Invoice #','integer','cust_bill.invnum'),
+        col('invoice_date','Invoice date','date','cust_bill._date'),
+        col('application_date','Application date','date',"$app._date"),
+        col('description','Item','text',q{COALESCE(NULLIF(cust_bill_pkg.itemdesc,''),part_pkg.pkg,'')}),
+        col('pkgclass','Package class','text','pkg_class.classname'),
+        ($conf->exists('enable_taxclasses')?col('taxclass','Tax class','text','part_pkg.taxclass'):()),
+        col('line_type','Line type','text',$tax)],
+      order=>'record',totals=>['applied'],
+      note=>'One row per allocation. Only applied amounts are totaled; original transaction amounts may repeat. Legacy location, tax-exemption and overridden package filters are not yet ported.'};
+  }
+  if ($id eq 'package-discounts' || $id eq 'discount-detail') {
+    my $detail=$id eq 'discount-detail';
+    my $status=q{CASE WHEN COALESCE(cust_pkg_discount.disabled,'') <> 'Y' AND (COALESCE(discount.months,0)=0 OR COALESCE(cust_pkg_discount.months_used,0)<discount.months) THEN 'active' ELSE 'expired' END};
+    my $from='cust_pkg_discount JOIN discount USING (discountnum) JOIN cust_pkg USING (pkgnum) JOIN part_pkg USING (pkgpart) JOIN cust_main ON cust_main.custnum=cust_pkg.custnum';
+    $from.=' JOIN cust_bill_pkg_discount USING (pkgdiscountnum) JOIN cust_bill_pkg ON cust_bill_pkg.billpkgnum=cust_bill_pkg_discount.billpkgnum AND cust_bill_pkg.pkgnum=cust_pkg.pkgnum JOIN cust_bill ON cust_bill.invnum=cust_bill_pkg.invnum AND cust_bill.custnum=cust_main.custnum' if $detail;
+    my @fields=(@base,field('discount_class','Discount class #','integer','discount.classnum'),field('usernum','Employee #','integer','cust_pkg_discount.usernum'),
+      field('pkgpart','Package definition #','integer','part_pkg.pkgpart'));
+    my @cols=(col('record',$detail?'Discount line #':'Package discount #','integer',$detail?'cust_bill_pkg_discount.billpkgdiscountnum':'cust_pkg_discount.pkgdiscountnum'),@cust,
+      col('pkgnum','Package #','integer','cust_pkg.pkgnum'),col('package','Package','text','part_pkg.pkg'),
+      col('discount','Discount','text','discount.name'));
+    if ($detail) {
+      push @fields,date_field('date','Invoice date','cust_bill._date'),amount_field('amount','Discount applied','cust_bill_pkg_discount.amount');
+      push @cols,col('invnum','Invoice #','integer','cust_bill.invnum'),col('date','Invoice date','date','cust_bill._date'),
+        col('amount','Discount applied','money','cust_bill_pkg_discount.amount'),col('months','Months','text','cust_bill_pkg_discount.months');
+    } else {
+      push @fields,field('status','Discount status','select',$status,[['','All'],['active','Active'],['expired','Expired']]);
+      push @cols,col('status','Status','text',$status),col('amount','Fixed amount','money','discount.amount'),
+        col('percent','Percent','text','discount.percent'),col('months','Duration (months)','text','discount.months'),
+        col('used','Months used','text','cust_pkg_discount.months_used'),col('end_date','End date','date','cust_pkg_discount.end_date'),
+        col('usernum','Employee #','integer','cust_pkg_discount.usernum');
+    }
+    return {from=>$from,where=>[$scope],fields=>\@fields,cols=>\@cols,order=>$detail?'date,record':'record',
+      totals=>$detail?['amount']:[],note=>$detail?'Recorded applied discounts only; waived setup fees and historical override filters remain pending.':'Status follows the legacy native package-discount model; fixed amounts are not realized discount totals.'};
+  }
+  if ($id eq 'credit-limit') {
+    return {from=>'cust_main_credit_limit JOIN cust_main USING (custnum)',where=>[$scope],
+      fields=>[@base,date_field('date','Incident date','cust_main_credit_limit._date'),amount_field('amount','Attempted amount','cust_main_credit_limit.amount')],
+      cols=>[col('record','Incident #','integer','cust_main_credit_limit.creditlimitnum'),@cust,col('date','Date','date','cust_main_credit_limit._date'),
+        col('amount','Amount','money','cust_main_credit_limit.amount'),col('credit_limit','Credit limit','money','cust_main_credit_limit.credit_limit')],
+      order=>'date,record',note=>'Restricted to the employee’s permitted agents, including when a customer number is supplied.'};
+  }
+  if ($id eq 'inventory-agent') {
+    return {from=>'agent CROSS JOIN inventory_class LEFT JOIN inventory_item ON inventory_item.classnum=inventory_class.classnum AND inventory_item.agentnum=agent.agentnum',
+      where=>[$u->agentnums_sql(table=>'agent'),q{COALESCE(agent.disabled,'') = ''}],
+      fields=>[field('agentnum','Agent','agent','agent.agentnum'),field('classnum','Inventory class #','integer','inventory_class.classnum')],
+      cols=>[col('agentnum','Agent #','integer','agent.agentnum'),col('agent','Agent','text','agent.agent'),
+        col('classnum','Class #','integer','inventory_class.classnum'),col('class','Inventory class','text','inventory_class.classname'),
+        col('available','Available','integer','COUNT(CASE WHEN inventory_item.itemnum IS NOT NULL AND COALESCE(inventory_item.svcnum,0)=0 THEN 1 END)'),
+        col('used','In use','integer','COUNT(CASE WHEN inventory_item.svcnum>0 THEN 1 END)'),
+        col('total','Total','integer','COUNT(inventory_item.itemnum)')],
+      group=>' GROUP BY 1,2,3,4',order=>'agent,class,agentnum,classnum',totals=>[qw(available used total)],
+      note=>'Agent-assigned inventory counts by class, including empty classes. Unassigned global inventory and inventory changes are excluded.'};
+  }
   return;
 }
 
@@ -224,7 +305,7 @@ sub entries {
   my $entries=Freeside::Admin::ReportsCatalog::catalog($u,$conf,saved=>\@saved,services=>$services,exports=>\@exports);
   for my $entry (@$entries) {
     my $id=$entry->{id};
-    my $spec=($id =~ /\A(?:customers-(?:number|last|company|referrals|usps)|zip-distribution|invoices(?:-open-(?:0|15|30|60|90|120)|-advanced|-void)?|invoice-lines|(?:payments|credits|refunds)(?:-pending|-void|-unapplied)?|packages(?:-advanced|-suspended|-unconfigured)?|package-contracts|unprovisioned-services|services-svc_\w+-\w+|billing-events|billing-event-fees|outgoing-messages|customer-contacts|prospect-contacts|prospects(?:-advanced)?|quotations(?:-advanced)?|sales-monthly|sales-daily|customer-signup|receivables)\z/)?spec($id,$u,$conf):undef;
+    my $spec=($id =~ /\A(?:customers-(?:number|last|company|referrals|usps)|zip-distribution|invoices(?:-open-(?:0|15|30|60|90|120)|-advanced|-void)?|invoice-lines|(?:payments|credits|refunds)(?:-pending|-void|-unapplied)?|packages(?:-advanced|-suspended|-unconfigured)?|package-contracts|unprovisioned-services|services-svc_\w+-\w+|billing-events|billing-event-fees|outgoing-messages|customer-contacts|prospect-contacts|prospects(?:-advanced)?|quotations(?:-advanced)?|sales-monthly|sales-daily|customer-signup|receivables|payment-application|credit-application|package-discounts|discount-detail|credit-limit|inventory-agent)\z/)?spec($id,$u,$conf):undef;
     # Existing advanced search doesn't yet implement legacy report filters.
     # Expose it as a related screen only with all its actual API rights.
     if ($id eq 'customers-advanced' && $u->access_right('View customer') &&

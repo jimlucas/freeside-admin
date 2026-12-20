@@ -125,4 +125,38 @@ is_deeply([@{$p->{bind}}[-2,-1]],[10001,0],'Export capped at 10,001 sentinel row
 my $from=Freeside::Admin::Reports::iso_date('2026-12-20',0);
 my $end=Freeside::Admin::Reports::iso_date('2026-12-20',1);
 ok($end>$from,'Inclusive end date converted to following local midnight');
+for my $id (qw(payment-application credit-application package-discounts discount-detail)) {
+  is(Freeside::Admin::Reports::find_entry($finance,$conf,$id)->{status},'native',"$id is native");
+  ok(!Freeside::Admin::Reports::find_entry($none,$conf,$id),"$id denied without financial rights");
+  my $spec=Freeside::Admin::Reports::spec($id,$finance,$conf);
+  my $query=Freeside::Admin::Reports::query($spec,{agentnum=>17},$finance);
+  like($query->{sql},qr/cust_main\.agentnum IN \(42\)/,"$id retains scope");
+  is($query->{bind}[0],17,"$id binds selected agent");
+  unlike($query->{sql},qr/payinfo|paymask|session_id/,"$id never selects payment instruments");
+}
+for my $id (qw(payment-application credit-application)) {
+  my $spec=Freeside::Admin::Reports::spec($id,$finance,TestConf->new('enable_taxclasses'=>1));
+  my $query=Freeside::Admin::Reports::query($spec,{line_type=>'tax',taxclass=>'example'},$finance);
+  like($query->{sql},qr/part_pkg\.taxclass AS taxclass/,'Native tax-class setting adds column');
+  is_deeply($query->{totals},['applied'],'Only applied amount totaled across allocation rows');
+  like($query->{sql},qr/cust_(?:pay|credit)\.custnum=cust_main\.custnum/,'Transaction and invoice owners must match');
+  is_deeply([@{$query->{bind}}[0,1]],['tax','example'],'Tax filters bound');
+  my $off=Freeside::Admin::Reports::query(Freeside::Admin::Reports::spec($id,$finance,$conf),{},$finance);
+  unlike($off->{sql},qr/part_pkg\.taxclass/,'Tax class absent when unset');
+}
+my $expired=Freeside::Admin::Reports::query(Freeside::Admin::Reports::spec('package-discounts',$finance,$conf),{status=>'expired'},$finance);
+like($expired->{sql},qr/WHERE \(cust_main\.agentnum IN \(42\)\) AND \(\(CASE WHEN/,'Expired-discount filter cannot escape scope');
+is($expired->{bind}[0],'expired','Discount status bound');
+my $config=TestEmployee->new('Configuration');
+is(Freeside::Admin::Reports::find_entry($config,$conf,'inventory-agent')->{status},'native','Inventory enabled for Configuration right');
+ok(!Freeside::Admin::Reports::find_entry($finance,$conf,'inventory-agent'),'Inventory denied to financial-only user');
+my $inventory=Freeside::Admin::Reports::query(Freeside::Admin::Reports::spec('inventory-agent',$config,$conf),{agentnum=>17},$config);
+like($inventory->{sql},qr/agent\.agentnum IN \(42\)/,'Inventory agent scope enforced');
+like($inventory->{sql},qr/inventory_item\.agentnum=agent\.agentnum/,'Global inventory excluded');
+like($inventory->{sql},qr/COUNT\(inventory_item\.itemnum\)/,'Counts omit empty outer join rows');
+my $rating=TestEmployee->new('List rating data');
+is(Freeside::Admin::Reports::find_entry($rating,$conf,'credit-limit')->{status},'native','Credit incidents enabled for rating right');
+ok(!Freeside::Admin::Reports::find_entry($none,$conf,'credit-limit'),'Credit incidents denied without right');
+my $limit=Freeside::Admin::Reports::query(Freeside::Admin::Reports::spec('credit-limit',$rating,$conf),{custnum=>17},$rating);
+like($limit->{sql},qr/cust_main\.agentnum IN \(42\)/,'Credit limit incidents scoped even for explicit customer');
 done_testing;
