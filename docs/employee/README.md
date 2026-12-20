@@ -38,3 +38,6 @@ The existing legacy employee preference show_pkgnum controls whether the package
 
 ### Grouped location headers (0.2.11)
 Location headers show a single-line address, including the defined manual site ID/locationname and any distinct native configured site ID. Edit location appears for enabled locations when Change customer package is granted. Disable location additionally requires no non-cancelled package at that address and that it is neither the billing nor the default service location. Both actions are disabled while read-only; use the legacy interface to make changes. On narrow displays long address labels can scroll horizontally. Ungrouped addresses are unchanged.
+
+### Service-only package locations (0.2.12)
+The Packages workspace now includes only the default service location and locations used by the visible packages. Billing-only addresses (current or former) are not shown. Addresses also used for service remain visible in their service role. When grouping is enabled, the default service address is first even with no visible packages. A package without an assigned location uses the default service address if available; otherwise an unassigned address indicator is shown. Billing addresses are never substituted. Location and package ordering preferences are otherwise unchanged.

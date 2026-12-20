@@ -124,7 +124,7 @@ is_deeply(Freeside::Admin::Package::display_location(300,\%locations,100,200),
 is_deeply(Freeside::Admin::Package::display_location(0,\%locations,100,200),
   {locationnum=>0,location=>$ship,location_source=>'default_service'},'unassigned falls back to owned service address');
 is_deeply(Freeside::Admin::Package::display_location(undef,\%locations,999,200),
-  {locationnum=>0,location=>$bill,location_source=>'default_billing'},'billing fallback when no owned default service address');
+  {locationnum=>0,location=>undef,location_source=>'unassigned'},'no billing fallback when no owned default service address');
 is_deeply(Freeside::Admin::Package::display_location(999,\%locations,100,200),
   {locationnum=>999,location=>undef,location_source=>'unavailable'},'dangling or foreign location is not substituted or exposed');
 is_deeply(Freeside::Admin::Package::display_location(0,{},100,200),
@@ -168,4 +168,13 @@ is_deeply([@$header{qw(can_edit_location can_disable_location)}],[0,0],'no Chang
 $loc->{disabled}=1;
 $header=Freeside::Admin::Package::location_header($loc,rec(),1,$protected);
 is_deeply([@$header{qw(can_edit_location can_disable_location)}],[0,0],'already disabled location hides both actions');
+# Only service addresses, including the default even without a package.
+is_deeply(Freeside::Admin::Package::service_location_ids(100,
+  rec(locationnum=>300),rec(locationnum=>300),rec(locationnum=>400),rec(locationnum=>0)),
+  {100=>1,300=>1,400=>1},'default and distinct package locations only; billing-only addresses omitted');
+is_deeply(Freeside::Admin::Package::service_location_ids(100),{100=>1},'default service location included without packages');
+is_deeply(Freeside::Admin::Package::service_location_ids(0),{},'no artificial service location if no default or packages');
+is_deeply(Freeside::Admin::Package::service_location_ids(100,rec(locationnum=>200)),{100=>1,200=>1},'shared billing and service location retained through package association');
+is_deeply(Freeside::Admin::Package::display_location(0,\%locations,0),
+  {locationnum=>0,location=>undef,location_source=>'unassigned'},'billing only customer does not substitute billing address');
 done_testing();

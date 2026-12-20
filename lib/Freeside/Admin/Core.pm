@@ -90,6 +90,7 @@ sub customer {
     $out->{package_display}=Freeside::Admin::Package::display_preferences($u,FS::Conf->new);
     $out->{package_display}{default_locationnum}=0+($r->ship_locationnum||0);
     my $can_change=$u->access_right('Change customer package');
+    my $service_locations=Freeside::Admin::Package::service_location_ids($r->ship_locationnum,@packages);
     my %locations=map {
       my $loc=$_;
       $loc->locationnum=>+{
@@ -98,10 +99,12 @@ sub customer {
           ? %{Freeside::Admin::Package::location_header($loc,$r,$can_change,$protected)}
           : ())
       }
-    } $r->cust_location;
+    } grep { $service_locations->{$_->locationnum} } $r->cust_location;
+    $out->{package_display}{default_location}=$locations{$r->ship_locationnum||0}
+      if $out->{package_display}{group_by_location};
     $out->{packages}=[map {
       +{ %{Freeside::Admin::Package::serialize($_)},
-         %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum,$r->bill_locationnum)} }
+         %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum)} }
     } @packages];
   } else {
     $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];

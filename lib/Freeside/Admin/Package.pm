@@ -55,11 +55,19 @@ sub display_preferences {
   };
 }
 
-# The location map contains only the scoped customer's own locations.
-# A missing assignment uses the native shipping/billing fallback order;
-# a dangling or foreign location reference must not reveal another address.
+# Include only locations that have a service role: the customer's default
+# service location and locations explicitly assigned to visible packages.
+# Billing-only addresses (current or historic) cannot enter this set.
+sub service_location_ids {
+  my ($ship,@packages)=@_;
+  return {map { $_=>1 } grep {$_} ($ship,map { $_->locationnum } @packages)};
+}
+
+# The location map contains only the scoped customer's own service locations.
+# A missing assignment may use the default service address, never the billing
+# address; a dangling or foreign reference must not reveal another address.
 sub display_location {
-  my ($locationnum,$locations,$ship,$bill)=@_;
+  my ($locationnum,$locations,$ship)=@_;
   my $id=0+($locationnum||0);
   if ($id) {
     return { locationnum=>$id,location=>$locations->{$id},
@@ -67,9 +75,6 @@ sub display_location {
   }
   if ($ship && $locations->{$ship}) {
     return { locationnum=>0,location=>$locations->{$ship},location_source=>'default_service' };
-  }
-  if ($bill && $locations->{$bill}) {
-    return { locationnum=>0,location=>$locations->{$bill},location_source=>'default_billing' };
   }
   return { locationnum=>0,location=>undef,location_source=>'unassigned' };
 }

@@ -50,3 +50,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.11 (development)
 - Grouped package location headers now use a single-line native address label, optional configured site ID and defined manual locationname, with a theme-specific divider background. Removed the redundant Service address heading in grouped mode. Disabled Edit location and Disable location placeholders respect Change customer package; Disable is shown only for enabled, non-primary locations without any non-cancelled package (checked before display filtering). No write operations or changes to ungrouped addresses. Runtime acceptance pending.
+
+## 0.2.12 (development)
+- Package locations are service-only: include the default ship_locationnum and addresses explicitly assigned to visible packages; exclude current and historical billing-only addresses. Never fall back to a billing address for an unassigned package. With native location grouping enabled, the default service location is always the first header, including when it has no visible packages. An address with both billing and service roles is retained as a service location. Existing filtering, actions, permissions and ungrouped layout remain intact. Runtime acceptance pending.

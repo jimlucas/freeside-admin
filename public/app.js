@@ -65,7 +65,7 @@ function packagePanel(p,display={}){
  const heading=add(el('div',undefined,'package-heading'),el('h2',(display.show_pkgnum?p.id+': ':'')+p.name),el('span',p.status,'package-status'));
  const meta=add(el('div',undefined,'package-meta'),heading);
  if(!display.group_by_location)meta.append(add(el('div',undefined,'package-address-block'),el('h3','Service address'),packageAddress(p.location,p.location_source)));
- if(p.location_source==='default_service'||p.location_source==='default_billing')meta.append(el('p',p.location_source==='default_service'?'Using default service address (no assigned location)':'Using billing address (no assigned location)','muted'));
+ if(p.location_source==='default_service')meta.append(el('p','Using default service address (no assigned location)','muted'));
  if(p.quantity>1)meta.append(el('p','Package quantity: '+p.quantity,'muted'));
  if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+dateText(p.cancel_date),'muted'));
  const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
@@ -97,8 +97,9 @@ function packagePanel(p,display={}){
  services.append(add(el('div',undefined,'workspace-table'),t));
  return panel;
 }
-function packageLocationGroups(packages,defaultLocation){
+function packageLocationGroups(packages,defaultLocation,defaultAddress){
  const groups=new Map();
+ const defaultId=Number(defaultLocation||0);
  for(const p of packages){
   const id=Number(p.location?.locationnum||p.locationnum||0);
   const key=p.location?'location:'+id:'missing:'+id;
@@ -106,10 +107,15 @@ function packageLocationGroups(packages,defaultLocation){
   const g=groups.get(key);
   g.packages.push(p);if(!p.cancelled)g.active=true;
  }
+ // The default service address is a service location even with no packages.
+ if(defaultId&&![...groups.values()].some(g=>g.id===defaultId)){
+  const key=(defaultAddress?'location:':'missing:')+defaultId;
+  groups.set(key,{id:defaultId,location:defaultAddress,source:defaultAddress?'default_service':'unavailable',packages:[],active:false});
+ }
  // Default service location first, then locations with non-cancelled packages.
  // Within each group the server's existing package ordering is preserved.
  return [...groups.values()].sort((a,b)=>{
-  const rank=g=>g.location&&g.id===Number(defaultLocation)?0:g.active?1:2;
+  const rank=g=>defaultId&&g.id===defaultId?0:g.active?1:2;
   return rank(a)-rank(b)||a.id-b.id;
  });
 }
@@ -130,9 +136,10 @@ function packageLocationHeader(group){
 }
 function renderPackages(out,packages,display){
  if(display.group_by_location){
-  for(const group of packageLocationGroups(packages,display.default_locationnum)){
+  for(const group of packageLocationGroups(packages,display.default_locationnum,display.default_location)){
    const section=add(el('section',undefined,'package-location-section'),packageLocationHeader(group));
    for(const p of group.packages)section.append(packagePanel(p,display));
+   if(!group.packages.length&&packages.length)section.append(el('p','No packages at this location.','muted'));
    out.append(section);
   }
  }else for(const p of packages)out.append(packagePanel(p,display));
