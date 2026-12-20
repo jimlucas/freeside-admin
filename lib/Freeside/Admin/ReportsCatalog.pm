@@ -191,4 +191,28 @@ sub catalog {
   $add->('SQL Query','raw-sql','SQL Query','search/report_sql.html',$right->('Raw SQL'));
   return \@items;
 }
+# Convert the authorized, status-enriched catalog into the shared navigation
+# contract. Preserve catalog order and merge repeated category paths.
+sub navigation {
+  my ($entries)=@_;
+  my $root={label=>'Reports',children=>[]};
+  for my $entry (@$entries) {
+    my $parent=$root;
+    my @path=split /\s+\/\s+/, $entry->{category};
+    # A category identical to its only leaf is not a useful extra level.
+    pop @path if @path && $path[-1] eq $entry->{title} && $entry->{id} eq 'raw-sql';
+    for my $label (@path) {
+      my ($group)=grep { exists $_->{children} && $_->{label} eq $label } @{$parent->{children}};
+      unless ($group) {
+        $group={label=>$label,children=>[]};
+        push @{$parent->{children}},$group;
+      }
+      $parent=$group;
+    }
+    my $url=$entry->{status} eq 'related' ? '#'.$entry->{route} : '#reports/'.$entry->{id};
+    push @{$parent->{children}},{label=>$entry->{title},url=>$url,status=>$entry->{status},
+      tooltip=>join(' — ',grep { length } ($entry->{status}||'', $entry->{description}||''))};
+  }
+  return @{$root->{children}} ? $root : undef;
+}
 1;
