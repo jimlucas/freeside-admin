@@ -4,7 +4,7 @@ const money=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'
 let generation=0,page=1;
 let session=sessionStorage.getItem('freeside-admin-session')||'';
 let basic='';
-function clearSession(){clearReportState();showDisabled=false;showOlderPackages=false;advancedValues={};advancedSubmitted=false;advancedSort='name';advancedDirection='asc';advancedSize='50';session='';basic='';sessionStorage.removeItem('freeside-admin-session');document.querySelector('#employee-name').textContent='Profile';}
+function clearSession(){document.querySelector('#main-navigation').replaceChildren();clearReportState();showDisabled=false;showOlderPackages=false;advancedValues={};advancedSubmitted=false;advancedSort='name';advancedDirection='asc';advancedSize='50';session='';basic='';sessionStorage.removeItem('freeside-admin-session');document.querySelector('#employee-name').textContent='Profile';}
 function loginScreen(message='Sign in to Freeside Admin'){++generation;view.replaceChildren();const form=el('form',undefined,'panel'),user=el('input'),pass=el('input'),submit=el('button','Sign in'),status=el('p',message);user.placeholder='Username';user.autocomplete='username';user.required=true;pass.type='password';pass.placeholder='Password';pass.autocomplete='current-password';pass.required=true;submit.type='submit';add(form,el('h1','Sign in'),status,add(el('label'),el('span','Username'),user),add(el('label'),el('span','Password'),pass),submit);view.append(form);form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const auth='Basic '+btoa(String.fromCharCode(...new TextEncoder().encode(user.value+':'+pass.value)));const r=await fetch('api/login',{method:'POST',headers:{Authorization:auth},cache:'no-store'});if(!r.ok)throw Error('Sign in failed (HTTP '+r.status+')');const d=await r.json();if(d.username!==user.value)throw Error('Apache returned a different employee identity. Use a private browser window.');session=d.token;basic=auth;document.querySelector('#employee-name').textContent=d.username;sessionStorage.setItem('freeside-admin-session',session);pass.value='';render()}catch(e){status.textContent=e.message;pass.value=''}finally{submit.disabled=false}})}
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
 function add(parent,...children){parent.append(...children);return parent}
@@ -226,7 +226,32 @@ function customerWorkspace(out,id,tab,response){
  }
  else out.append(el('p','Detailed '+tab+' information is planned for a future release.','muted'));
 }
-async function render(){if(!session){loginScreen();return}const token=++generation,route=location.hash.slice(1)||'dashboard';document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+route||(a.hash==='#reports'&&route.startsWith('reports/')))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});view.replaceChildren(el('p','Loading…','muted'));const out=el('div');try{const profile=await api('profile');if(token!==generation)return;document.querySelector('#employee-name').textContent=profile.username;
+function renderNavigation(profile,route){
+ const nav=document.querySelector('#main-navigation');
+ document.body.dataset.menuPosition=profile.menu_position==='left'?'left':'top';
+ function item(entry){
+  if(Array.isArray(entry.children)){
+   const group=el('details',undefined,'menu-group'), summary=el('summary',entry.label), children=el('div',undefined,'menu-children');
+   for(const child of entry.children)children.append(item(child));
+   group.append(summary,children);
+   if(document.body.dataset.menuPosition==='left'&&children.querySelector('[aria-current="page"]'))group.open=true;
+   return group;
+  }
+  const link=el('a',entry.label);link.href=entry.url;
+  if(entry.tooltip)link.title=entry.tooltip;
+  if(entry.status)link.dataset.reportStatus=entry.status;
+  if(entry.url==='#'+route)link.setAttribute('aria-current','page');
+  return link;
+ }
+ nav.replaceChildren(...(profile.menu||[]).map(item));
+ search.disabled=!profile.view_customer;
+}
+document.addEventListener('click',e=>{
+ const nav=document.querySelector('#main-navigation');
+ if(!nav.contains(e.target))nav.querySelectorAll('details[open]').forEach(d=>{if(document.body.dataset.menuPosition==='top')d.open=false});
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const d=document.activeElement.closest('#main-navigation details[open]');if(d){d.open=false;d.querySelector('summary').focus()}}});
+async function render(){if(!session){loginScreen();return}const token=++generation,route=location.hash.slice(1)||'dashboard';document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+route||(a.hash==='#reports'&&route.startsWith('reports/')))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});view.replaceChildren(el('p','Loading…','muted'));const out=el('div');try{const profile=await api('profile');if(token!==generation)return;document.querySelector('#employee-name').textContent=profile.username;renderNavigation(profile,route);
 if(route==='profile'){const d=profile;add(out,el('h1','Employee profile'),card('Username',d.username),card('View customer permission',d.view_customer?'Granted':'Denied'),el('h2','Preferences'),button('Switch to '+(root.dataset.theme==='dark'?'light':'dark')+' theme',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch{}render()}),el('h2','Session'),button('Log out',logout))}
 else if(route==='dashboard'){const d=await api('dashboard');add(out,el('h1','Operations dashboard'),el('p','Accounts visible to your employee profile','muted'),add(el('div',undefined,'cards'),card('Customers',d.count),card('Positive account balances',money(d.owed))),el('h2','Recent customers'),table(d.recent))}
 else if(route==='reports'||/^reports\/[a-zA-Z0-9_-]{1,150}$/.test(route)){await renderReports(out,route,token)}
