@@ -68,3 +68,7 @@ Before deploying:
 7. Complete outstanding report engines and filter/column/permission parity, then repeat live acceptance for each category.
 
 Automated validation in the development workspace used minimal Freeside test doubles; no installed Freeside backend, database, Mojolicious runtime or usable Chromium executable was available. The test suite passed 78 report assertions plus 89 existing package assertions. Syntax checked both report modules (catalog and test-double runtime) and JS files. Browser launch and native daemon compilation cannot be treated as successful. No live data was accessed.
+
+### Report navigation
+
+The employee profile exposes the authorized report catalog as a recursive Reports menu. Category paths become nested groups; empty groups are omitted. The shared navigation renderer handles top and left menu positions. Native and unavailable report entries retain their direct routes and status; related entries open their existing Admin screen. The old #reports route provides navigation guidance only. Report detail and execution endpoints continue to enforce authorization independently.
