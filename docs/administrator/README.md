@@ -44,3 +44,7 @@ The package change modal uses the successor's change_date and change_pkgnum. It 
 ## Reports workspace (0.2.15 candidate)
 
 See [Reports implementation and acceptance matrix](REPORTS.md). This branch is a development foundation and is not complete legacy report parity. It uses the existing authenticated daemon; no additional Apache paths, database schema changes, new configuration values, credentials or scheduled jobs are necessary. Review the matrix and reconcile report results on an isolated Freeside 3.93 development instance before production use.
+
+## Navigation preferences
+
+The authenticated employee's native Freeside `menu_position` option selects `top` (default) or `left`. Invalid values fall back to top. Change the preference in legacy Freeside; this application remains read-only. The profile endpoint refreshes the menu on navigation. Global `menu-prepend_links` entries are supported for HTTP(S) and root-relative URLs only; script URLs are intentionally excluded. The shared recursive menu exposes customer routes and the authorized report catalog using native access rights and existing API restrictions. Other legacy menu branches are not yet ported. No database changes are required.
