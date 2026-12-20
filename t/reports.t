@@ -159,4 +159,16 @@ is(Freeside::Admin::Reports::find_entry($rating,$conf,'credit-limit')->{status},
 ok(!Freeside::Admin::Reports::find_entry($none,$conf,'credit-limit'),'Credit incidents denied without right');
 my $limit=Freeside::Admin::Reports::query(Freeside::Admin::Reports::spec('credit-limit',$rating,$conf),{custnum=>17},$rating);
 like($limit->{sql},qr/cust_main\.agentnum IN \(42\)/,'Credit limit incidents scoped even for explicit customer');
+my $tree=Freeside::Admin::ReportsCatalog::navigation([
+  {category=>'Financial / Sales',id=>'sales',title=>'Sales Report',status=>'pending'},
+  {category=>'Customers',id=>'customers-advanced',title=>'Advanced customer reports',status=>'related',route=>'advanced-customers'},
+  {category=>'Financial / Sales',id=>'sales-daily',title=>'Daily Sales',status=>'native'},
+  {category=>'SQL Query',id=>'raw-sql',title=>'SQL Query',status=>'blocked'},
+]);
+is($tree->{label},'Reports','Shared navigation root');
+is_deeply([map {$_->{label}} @{$tree->{children}}],['Financial','Customers','SQL Query'],'Category order and repeated paths');
+is_deeply([map {$_->{url}} @{$tree->{children}[0]{children}[0]{children}}],['#reports/sales','#reports/sales-daily'],'Nested report routes');
+is($tree->{children}[1]{children}[0]{url},'#advanced-customers','Related route preserved');
+is($tree->{children}[2]{status},'blocked','Blocked status preserved');
+ok(!Freeside::Admin::ReportsCatalog::navigation([]),'Empty catalog omitted');
 done_testing;
