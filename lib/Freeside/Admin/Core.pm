@@ -84,10 +84,14 @@ sub customer {
   # response for clients calling /customers/:id without a display option.
   if (defined $show_old) {
     my $protected=Freeside::Admin::Package::protected_locations($r->bill_locationnum,$r->ship_locationnum,@packages);
+    my %by_id=map { $_->pkgnum=>$_ } @packages;
+    my %future_target=map { $_->change_to_pkgnum=>1 } grep { $_->change_to_pkgnum } @packages;
     my ($visible,$older)=Freeside::Admin::Package::display_packages($show_old,time,@packages);
     @packages=@$visible;
     $out->{older_cancelled_count}=$older;
-    $out->{package_display}=Freeside::Admin::Package::display_preferences($u,FS::Conf->new);
+    my $conf=FS::Conf->new;
+    $out->{package_display}=Freeside::Admin::Package::display_preferences($u,$conf);
+    $out->{package_display}{display_times}=Freeside::Admin::Package::display_times($u,$conf);
     $out->{package_display}{default_locationnum}=0+($r->ship_locationnum||0);
     my $can_change=$u->access_right('Change customer package');
     my $service_locations=Freeside::Admin::Package::service_location_ids($r->ship_locationnum,@packages);
@@ -104,7 +108,10 @@ sub customer {
       if $out->{package_display}{group_by_location};
     $out->{packages}=[map {
       +{ %{Freeside::Admin::Package::serialize($_)},
-         %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum)} }
+         %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum)},
+         %{Freeside::Admin::Package::package_controls($_,$u,$future_target{$_->pkgnum})},
+         %{Freeside::Admin::Package::package_history($_,\%by_id)},
+         dates=>Freeside::Admin::Package::package_dates($_) }
     } @packages];
   } else {
     $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];

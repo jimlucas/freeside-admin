@@ -177,4 +177,78 @@ is_deeply(Freeside::Admin::Package::service_location_ids(0),{},'no artificial se
 is_deeply(Freeside::Admin::Package::service_location_ids(100,rec(locationnum=>200)),{100=>1,200=>1},'shared billing and service location retained through package association');
 is_deeply(Freeside::Admin::Package::display_location(0,\%locations,0),
   {locationnum=>0,location=>undef,location_source=>'unassigned'},'billing only customer does not substitute billing address');
+# Date and lifecycle controls follow legacy status/package conditions.
+{ package TimelineRecord;
+  our @ISA=('TestRecord');
+  sub option { $_[0]->{options}{$_[1]} }
+  sub pkg_comment { $_[0]->{pkg} }
+}
+{ package TimelineEmployee;
+  sub new { my ($class,@rights)=@_; bless {rights=>{map { $_=>1 } @rights}},$class }
+  sub access_right { $_[0]->{rights}{$_[1]} }
+  sub option { $_[0]->{options}{$_[1]} }
+}
+{ package TimelineConf;
+  sub new { bless {value=>$_[1]},$_[0] }
+  sub exists { die 'wrong setting' unless $_[1] eq 'cust_pkg-display_times'; $_[0]->{value} }
+}
+my $emp=TimelineEmployee->new('Suspend customer package','Suspend customer package later','Delay suspension events','Cancel customer package immediately','Cancel customer package later','Change customer package','Edit customer package dates','Customize customer package','Modify one-time charge');
+my $none=TimelineEmployee->new();
+is(Freeside::Admin::Package::display_times($emp,TimelineConf->new(0)),0,'timestamps off by default');
+is(Freeside::Admin::Package::display_times($emp,TimelineConf->new(1)),1,'global timestamps enabled');
+$emp->{options}{'cust_pkg-display_times'}=1;
+is(Freeside::Admin::Package::display_times($emp,TimelineConf->new(0)),1,'employee timestamps enabled');
+my $plan=TimelineRecord->new(pkg=>'Recurring',freq=>1,is_prepaid=>0,options=>{});
+my $tp=TimelineRecord->new(pkgnum=>101,part_pkg=>$plan,order_date=>100,setup=>200,last_bill=>300,bill=>400,status=>'active',options=>{});
+my $actions=Freeside::Admin::Package::package_controls($tp,$emp,0);
+is_deeply($actions->{lifecycle_actions},['Suspend now','Suspend later','Delay suspend','Cancel now','Cancel later'],'active recurring package has all five actions');
+is_deeply($actions->{management_actions},['Change package','Edit dates','Customize'],'management action rights');
+is_deeply(Freeside::Admin::Package::package_controls($tp,$none,0),{lifecycle_actions=>[],management_actions=>[]},'no rights hides all controls');
+$tp->{dundate}=500;
+is(Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions}[2],'Edit suspension delay','existing delay uses legacy label');
+$tp->{dundate}=0;
+$tp->{setup}=0;
+is(scalar @{Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions}},5,'unbilled recurring legacy permits suspension');
+$tp->{setup}=200;
+$tp->{susp}=250;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions},['Cancel now'],'suspended package only requested cancel now');
+$tp->{change_to_pkgnum}=102;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions},[],'pending change suppresses cancellation on suspended package');
+$tp->{susp}=0;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions},['Suspend now','Suspend later','Delay suspend'],'pending change suppresses cancellation only');
+$tp->{change_to_pkgnum}=0;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,1)->{management_actions},[],'future change target no management actions');
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,1)->{lifecycle_actions},['Suspend now','Suspend later','Delay suspend'],'future change target no cancellation');
+$tp->{main_pkgnum}=99;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0),{lifecycle_actions=>[],management_actions=>['Edit dates']},'supplemental package only edit dates');
+$tp->{main_pkgnum}=0;
+$tp->{cancel}=500;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0),{lifecycle_actions=>[],management_actions=>[]},'cancelled recurring no controls');
+$tp->{cancel}=0;
+$plan->{freq}=0;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0),{lifecycle_actions=>[],management_actions=>['Modify one-time charge']},'billed one-time only modify');
+$tp->{setup}=0;
+is_deeply(Freeside::Admin::Package::package_controls($tp,$emp,0)->{lifecycle_actions},['Cancel now'],'unbilled one-time only cancel now');
+$tp->{setup}=200;$plan->{freq}=1;
+is_deeply(Freeside::Admin::Package::package_dates($tp),{order=>100,setup=>200,last_bill=>300,next_bill=>400,prepaid=>0},'native four dates');
+$tp->{susp}=350;
+is(Freeside::Admin::Package::package_dates($tp)->{next_bill},0,'suspended not billed no next bill');
+$plan->{options}{suspend_bill}=1;
+is(Freeside::Admin::Package::package_dates($tp)->{next_bill},400,'suspended billed next bill');
+$tp->{options}{no_suspend_bill}=1;
+is(Freeside::Admin::Package::package_dates($tp)->{next_bill},0,'package override suppresses suspended billing');
+$tp->{options}{suspend_bill}=1;
+is(Freeside::Admin::Package::package_dates($tp)->{next_bill},400,'package suspend_bill takes priority');
+$tp->{cancel}=500;
+is(Freeside::Admin::Package::package_dates($tp)->{next_bill},0,'cancelled no next bill');
+$tp->{cancel}=0;$tp->{susp}=0;$plan->{is_prepaid}=1;
+is(Freeside::Admin::Package::package_dates($tp)->{prepaid},1,'prepaid labels flagged');
+my $prev=TimelineRecord->new(pkgnum=>100,part_pkg=>$plan,status=>'cancelled',cancel=>100,change_pkgnum=>99,options=>{});
+my $prev2=TimelineRecord->new(pkgnum=>99,part_pkg=>$plan,status=>'cancelled',cancel=>50,change_pkgnum=>101,options=>{});
+$tp->{change_pkgnum}=100;$tp->{change_date}=150;
+my $hist=Freeside::Admin::Package::package_history($tp,{100=>$prev,99=>$prev2,101=>$tp});
+is($hist->{change_date},150,'package change date');
+is_deeply([map {$_->{id}} @{$hist->{history}}],[100,99],'scoped predecessor chain and cycle protection');
+is($hist->{history}[0]{name},'Recurring','native predecessor label');
+is_deeply(Freeside::Admin::Package::package_history($tp,{})->{history},[],'unscoped predecessor never exposed');
 done_testing();

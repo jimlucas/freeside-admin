@@ -61,15 +61,55 @@ function packageAddress(location,source){
  if(location.disabled)address.append(el('div','Disabled location','muted'));
  return address;
 }
+function packageDate(n,display){
+ return n?(display.display_times?new Date(n*1000).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):dateText(n)):'—';
+}
+function packageDateRows(d,display){
+ const dl=el('dl',undefined,'package-date-list');
+ for(const [label,value] of [['Order',d.order],['Setup',d.setup],[d.prepaid?'Renewed':'Last bill',d.last_bill],[d.prepaid?'Prepaid until':'Next bill',d.next_bill]]){
+  dl.append(el('dt',label),el('dd',packageDate(value,display)));
+ }
+ return dl;
+}
+function packageActionList(labels,p){
+ const actions=el('div',undefined,'package-action-list');
+ for(const label of labels||[])actions.append(serviceAction(label,'package #'+p.id));
+ return actions;
+}
+function packageTimeline(p,display){
+ const timeline=el('div',undefined,'package-timeline');
+ timeline.append(packageDateRows(p.dates||{},display));
+ if(p.lifecycle_actions?.length)timeline.append(packageActionList(p.lifecycle_actions,p));
+ const history=p.history||[];
+ if(p.change_date||history.length){
+  timeline.append(el('hr',undefined,'package-history-divider'));
+  const change=el('dl',undefined,'package-change-list');
+  change.append(el('dt','Package changed'),el('dd',packageDate(p.change_date,display)));
+  change.append(el('dt','Changed from'),el('dd',history.length?history[0].id+': '+history[0].name:'Not available'));
+  timeline.append(change);
+  if(history.length){
+   const disclosure=el('details',undefined,'package-history');
+   disclosure.append(el('summary','History'));
+   for(const old of history){
+    const item=add(el('div',undefined,'package-history-item'),el('strong',old.id+': '+old.name),el('div',old.status,'muted'),packageDateRows(old.dates||{},display));
+    if(old.cancel_date)item.append(el('div','Cancelled '+packageDate(old.cancel_date,display),'muted'));
+    disclosure.append(item);
+   }
+   timeline.append(disclosure);
+  }
+ }
+ return timeline;
+}
 function packagePanel(p,display={}){
  const heading=add(el('div',undefined,'package-heading'),el('h2',(display.show_pkgnum?p.id+': ':'')+p.name),el('span',p.status,'package-status'));
  const meta=add(el('div',undefined,'package-meta'),heading);
  if(!display.group_by_location)meta.append(add(el('div',undefined,'package-address-block'),el('h3','Service address'),packageAddress(p.location,p.location_source)));
  if(p.location_source==='default_service')meta.append(el('p','Using default service address (no assigned location)','muted'));
  if(p.quantity>1)meta.append(el('p','Package quantity: '+p.quantity,'muted'));
- if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+dateText(p.cancel_date),'muted'));
+ if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+packageDate(p.cancel_date,display),'muted'));
+ if(p.management_actions?.length)meta.append(packageActionList(p.management_actions,p));
  const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
- const panel=add(el('div',undefined,'panel package-row'),meta,services);
+ const panel=add(el('div',undefined,'panel package-row'),meta,packageTimeline(p,display),services);
  if(!p.service_definitions.length){services.append(el('p','No configured or provisioned services.','muted'));return panel}
  const grouped=new Map();
  for(const svc of p.services){
@@ -155,7 +195,7 @@ function customerWorkspace(out,id,tab,response){
  else if(tab==='notes'){if(d.comments)add(out,add(el('div',undefined,'panel'),el('h2','Account comments'),el('div',d.comments,'note-text')));for(const n of d.notes)add(out,add(el('div',undefined,'panel'),el('h2',(n.sticky?'Pinned · ':'')+(n.class||'Customer note')),el('p',[dateText(n.date),n.author].filter(Boolean).join(' · '),'muted'),formattedNote(n.comments)));if(!d.notes.length&&!d.comments)out.append(el('p','No customer notes.','muted'))}
  else if(tab==='packages'||tab==='services'){
   const controls=el('div',undefined,'package-controls');
-  controls.append(el('p','Service actions are disabled in read-only mode.','muted'));
+  controls.append(el('p','Package and service modification actions are disabled in read-only mode.','muted'));
   if(d.older_cancelled_count||showOlderPackages){
    const toggle=button((showOlderPackages?'Hide':'Show')+' older cancelled packages ('+d.older_cancelled_count+')',()=>{showOlderPackages=!showOlderPackages;render()});
    toggle.className='workspace-link';toggle.setAttribute('aria-expanded',String(showOlderPackages));controls.append(toggle);

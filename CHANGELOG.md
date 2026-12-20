@@ -53,3 +53,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.12 (development)
 - Package locations are service-only: include the default ship_locationnum and addresses explicitly assigned to visible packages; exclude current and historical billing-only addresses. Never fall back to a billing address for an unassigned package. With native location grouping enabled, the default service location is always the first header, including when it has no visible packages. An address with both billing and service roles is retained as a service location. Existing filtering, actions, permissions and ungrouped layout remain intact. Runtime acceptance pending.
+
+## 0.2.13 (development)
+- Add middle package timeline column with order/setup/last bill/next bill, conditional lifecycle controls, and package change history. Honor global and employee cust_pkg-display_times and native prepaid/suspended billing labels/conditions. Change package, Edit dates, Customize and Modify one-time charge controls follow legacy rights and state in the left column. History expands scoped predecessor summaries including older hidden packages. Mutation controls remain disabled; no write endpoints. Runtime acceptance pending.

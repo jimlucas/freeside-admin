@@ -112,6 +112,92 @@ sub location_header {
   };
 }
 
+# Native packages/section.html combines the global and employee setting.
+sub display_times {
+  my ($employee,$conf)=@_;
+  return ($conf->exists('cust_pkg-display_times') || $employee->option('cust_pkg-display_times'))?1:0;
+}
+
+# Legacy status.html and package.html action rules. These are visibility
+# flags only, never permission to execute a write from this application.
+sub package_controls {
+  my ($p,$employee,$future_target)=@_;
+  my $definition=$p->part_pkg;
+  my $freq=$definition->freq//'';
+  my $cancel=$p->get('cancel');
+  my $susp=$p->get('susp');
+  my $setup=$p->get('setup');
+  my $supplemental=$p->main_pkgnum;
+  my $pending=$p->change_to_pkgnum;
+  my (@lifecycle,@management);
+  if (!$cancel && !$supplemental) {
+    if ($susp) {
+      push @lifecycle,'Cancel now' if !$future_target && !$pending
+        && $employee->access_right('Cancel customer package immediately');
+    } elsif ($freq) {
+      push @lifecycle,'Suspend now' if $employee->access_right('Suspend customer package');
+      push @lifecycle,'Suspend later' if $employee->access_right('Suspend customer package later');
+      push @lifecycle,($p->get('dundate')?'Edit suspension delay':'Delay suspend')
+        if $employee->access_right('Delay suspension events');
+      if (!$future_target && !$pending) {
+        push @lifecycle,'Cancel now' if $employee->access_right('Cancel customer package immediately');
+        push @lifecycle,'Cancel later' if $employee->access_right('Cancel customer package later');
+      }
+    } elsif (!$setup && !$future_target) {
+      push @lifecycle,'Cancel now' if $employee->access_right('Cancel customer package immediately');
+    }
+  }
+  if ($freq eq '0') {
+    push @management,'Modify one-time charge' if $employee->access_right('Modify one-time charge');
+  } elsif (!$cancel && !$future_target) {
+    if ($supplemental) {
+      push @management,'Edit dates' if $employee->access_right('Edit customer package dates');
+    } else {
+      push @management,'Change package' if $employee->access_right('Change customer package');
+      push @management,'Edit dates' if $employee->access_right('Edit customer package dates')
+        || $employee->access_right('Change package contract end date');
+      push @management,'Customize' if $employee->access_right('Customize customer package');
+    }
+  }
+  return {lifecycle_actions=>\@lifecycle,management_actions=>\@management};
+}
+
+sub package_dates {
+  my ($p)=@_;
+  my $def=$p->part_pkg;
+  my $cancel=$p->get('cancel');
+  my $susp=$p->get('susp');
+  my $setup=$p->get('setup');
+  my $show_next=!$cancel && (!$susp || $p->option('suspend_bill',1)
+    || ($def->option('suspend_bill',1) && !$p->option('no_suspend_bill',1)));
+  return {
+    order=>0+($p->main_pkgnum?0:($p->get('order_date')||0)),
+    setup=>0+($setup||0),
+    last_bill=>0+($cancel && !$setup?0:($p->get('last_bill')||0)),
+    next_bill=>0+($show_next?($p->get('bill')||0):0),
+    prepaid=>$def->is_prepaid?1:0,
+  };
+}
+
+# Follow the same change_pkgnum predecessor relation as old_cust_pkg, but
+# restrict it to the already scoped customer's complete package list.
+sub package_history {
+  my ($p,$by_id)=@_;
+  my %seen=($p->pkgnum=>1);
+  my @history;
+  my $previous=$p->change_pkgnum;
+  while ($previous && !$seen{$previous}++ && $by_id->{$previous}) {
+    my $old=$by_id->{$previous};
+    push @history,{
+      id=>0+$old->pkgnum,name=>$old->part_pkg->pkg_comment(nopartpkg=>1),
+      status=>$old->status,dates=>package_dates($old),
+      cancel_date=>0+($old->get('cancel')||0),
+    };
+    $previous=$old->change_pkgnum;
+  }
+  return {change_date=>0+($p->get('change_date')||0),history=>\@history};
+}
+
 sub serialize {
   my ($p)=@_;
   my $definition=$p->part_pkg;
