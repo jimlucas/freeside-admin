@@ -40,3 +40,7 @@ Native sources: view/cust_main/packages/status.html, package.html and section.ht
 
 ### History attribution (0.2.14)
 The package change modal uses the successor's change_date and change_pkgnum. It reads the native h_cust_pkg.history_user for an exact matching insert or a replace_new whose immediately preceding replace_old changed the transition fields, ordered by history_date/historynum. Both the predecessor and successor are resolved within the authorized customer's complete package list, and audit lookup restricts custnum and pkgnum. Missing transition evidence is reported as Unknown; do not infer an actor from order taker or subsequent edits. The global/employee cust_pkg-display_times and existing Edit dates rights continue to apply. No database writes.
+
+## Reports workspace (0.2.15 candidate)
+
+See [Reports implementation and acceptance matrix](REPORTS.md). This branch is a development foundation and is not complete legacy report parity. It uses the existing authenticated daemon; no additional Apache paths, database schema changes, new configuration values, credentials or scheduled jobs are necessary. Review the matrix and reconcile report results on an isolated Freeside 3.93 development instance before production use.

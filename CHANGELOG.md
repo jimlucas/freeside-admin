@@ -59,3 +59,9 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.14 (development)
 - Label the middle column Important dates and move the permission-gated Edit dates control into its header. History opens a native modal with only date changed, changed by and changed-from package. Resolve the audit username from the matching h_cust_pkg insert/transition snapshot, not a later unrelated edit; unknown when audit data is missing. Preserve scoped predecessor chain and read-only mutation controls. Runtime acceptance pending.
+
+## 0.2.15 (reports branch development candidate)
+- Add a searchable Reports workspace using the existing light/dark theme, native employee session, and permission/configuration-filtered catalog derived from the Freeside 3.93 menu. The catalog distinguishes implemented native screens, related screens, pending ports, and read-only restrictions.
+- Initial native, agent-scoped report forms/results for invoice lists and aging intervals, selected invoice/line-item filters, payments/credits/refunds (including unapplied/void/pending where applicable), customers/prospects/quotations/contacts, ZIP distribution, packages, service listings/availability, billing events/fees, outgoing message metadata, A/R aging and monthly/daily financial and signup totals. Add bounded CSV export, totals, sortable/paginated result tables, and period charts.
+- Preserve read-only operation; do not expose arbitrary SQL, unmasked payment data, saved-search writes, bulk operations or report-triggered changes. Not all legacy reports or filters are implemented yet. No legacy Freeside installation changes or migrations.
+- Unit tests and existing package tests passed locally; native database reconciliation, complete report parity, browser and live integration acceptance remain pending. Version is provisional, subject to concurrent branch integration.
