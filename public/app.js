@@ -119,6 +119,106 @@ function packageTimeline(p,display){
  }
  return timeline;
 }
+// Native-style package forms are rendered locally. No form submission or
+// legacy navigation is possible during the read-only development phase.
+function packageEditModal(p,display,kind,title){
+ const edit=p.edit,options=display.edit_options||{};
+ const dialog=el('dialog',undefined,'package-edit-modal');
+ const heading=el('h2',title);heading.id='package-edit-title-'+p.id;
+ dialog.setAttribute('aria-labelledby',heading.id);
+ const close=button('Close',()=>dialog.close());close.type='button';
+ const form=el('form',undefined,'package-edit-form');
+ form.addEventListener('submit',event=>event.preventDefault());
+ const current=(display.show_pkgnum?p.id+': ':'')+p.name+(edit.definition_comment?' – '+edit.definition_comment:'');
+ form.append(details([['Package',current],...(['invoice','comments'].includes(kind)?[['Status',p.status]]:[])]));
+ function field(label,control){
+  return add(el('label',undefined,'package-edit-field'),el('span',label),control);
+ }
+ function input(type,value){
+  const control=el('input');control.type=type;control.value=value??'';return control;
+ }
+ function select(choices,value){
+  const control=el('select');
+  for(const entry of choices){const o=el('option',entry.label);o.value=String(entry.id);control.append(o)}
+  control.value=String(value??'');return control;
+ }
+ if(kind==='quantity'){
+  const quantity=input('number',p.quantity);quantity.min='1';quantity.step='1';
+  form.append(field('Quantity',quantity));
+ }else if(kind==='salesperson'){
+  const choices=[{id:'',label:'(none)'},...(options.salespeople||[])];
+  if(edit.salesnum&&!choices.some(o=>Number(o.id)===edit.salesnum)){
+   choices.push({id:edit.salesnum,label:(edit.salesperson||'Current salesperson')+' (current; unavailable)'});
+  }
+  form.append(field('Salesperson',select(choices,edit.salesnum||'')));
+ }else if(kind==='discount'){
+  const choices=[{id:'',label:'Select discount'},...(options.discounts||[])];
+  if(options.custom_discount)choices.push({id:-1,label:'Custom discount'});
+  const discount=select(choices,'');
+  form.append(field('Discount',discount));
+  if(choices.length===1)form.append(el('p','No selectable discounts are configured.','muted'));
+  if(options.custom_discount){
+   const custom=el('div',undefined,'package-edit-custom');
+   const type=select([{id:'',label:'Select discount type'},{id:'Amount',label:'Amount'},{id:'Percentage',label:'Percentage'}],'');
+   const amount=input('number','0.00');amount.min='0';amount.step='0.01';
+   const percent=input('number','0');percent.min='0';percent.max='100';percent.step='0.01';
+   const amountRow=field('Discount amount ('+(options.money_char||'$')+')',amount);
+   const percentRow=field('Discount percentage',percent);
+   custom.append(field('Discount type',type),amountRow,percentRow);
+   if(!edit.setup_only){
+    const months=input('number','');months.min='0';months.step='any';months.placeholder='Blank for non-expiring discount';
+    const setup=input('checkbox','Y');
+    custom.append(field('Discount duration (months)',months),add(el('label',undefined,'package-edit-check'),setup,el('span','Apply discount to setup fee')));
+   }else custom.append(el('p','Applies to setup fee.','muted'));
+   const update=()=>{custom.hidden=discount.value!=='-1';amountRow.hidden=type.value!=='Amount';percentRow.hidden=type.value!=='Percentage'};
+   discount.addEventListener('change',update);type.addEventListener('change',update);update();form.append(custom);
+  }
+ }else{
+  const lines=el('div',undefined,'package-edit-lines');
+  const addLine=value=>{
+   const control=input('text',value);control.maxLength=65;
+   const row=field((kind==='invoice'?'Invoice detail':'Comment')+' '+(lines.children.length+1),control);
+   lines.append(row);
+   control.addEventListener('input',()=>{if(control.value.trim()&&lines.lastElementChild===row)addLine('')});
+  };
+  for(const value of (kind==='invoice'?edit.invoice_details:edit.comments)||[])addLine(value);
+  addLine('');
+  form.append(lines,el('p','Up to 65 characters per line. A new blank line appears as you type.','muted'));
+ }
+ const save=el('button','Save');save.type='submit';save.disabled=true;save.title='Unavailable in read-only mode';
+ const cancel=button('Cancel',()=>dialog.close());cancel.type='button';
+ form.append(el('p','Read-only preview. Changes cannot be saved.','muted'),add(el('div',undefined,'package-edit-footer'),cancel,save));
+ dialog.append(add(el('div',undefined,'package-history-modal-heading'),heading,close),form);
+ dialog.addEventListener('close',()=>dialog.remove());
+ return dialog;
+}
+function packageEditControls(p,display){
+ const edit=p.edit,section=el('div',undefined,'package-edit-controls');
+ if(!edit)return section;
+ const open=(kind,label)=>{
+  const control=el('button',label,'package-edit-link');control.type='button';
+  control.setAttribute('aria-haspopup','dialog');
+  control.addEventListener('click',()=>{const dialog=packageEditModal(p,display,kind,label);section.append(dialog);dialog.showModal()});
+  return control;
+ };
+ const row=(...nodes)=>section.append(add(el('div',undefined,'package-edit-row'),...nodes));
+ if(edit.discounts?.length){
+  for(const discount of edit.discounts){
+   const remaining=discount.remaining_months;
+   const description=discount.description+(remaining==null?'':' ('+remaining+' month'+(remaining===1?'':'s')+' remaining)');
+   row(add(el('span'),el('strong','Discount: '),el('span',description)),...(edit.can_remove_discount?[serviceAction('Remove discount','package #'+p.id)]:[]));
+  }
+ }else if(edit.can_add_discount)row(open('discount','Add discount'));
+ if(edit.can_change_quantity)row(open('quantity','Change quantity'));
+ if(edit.salesperson||edit.can_change_salesperson)row(...(edit.salesperson?[add(el('span'),el('strong','Salesperson: '),el('span',edit.salesperson))]:[]),...(edit.can_change_salesperson?[open('salesperson','Change salesperson')]:[]));
+ for(const [kind,label,values,canEdit] of [['invoice','invoice details',edit.invoice_details,edit.can_edit_invoice_details],['comments','comments',edit.comments,edit.can_edit_comments]]){
+  if(values?.length){
+   row(el('strong',kind==='invoice'?'Invoice details':'Comments'),...(canEdit?[open(kind,'Edit '+label)]:[]));
+   const list=el('ul',undefined,'package-edit-details');for(const value of values)list.append(el('li',value));section.append(list);
+  }else if(canEdit)row(open(kind,'Add '+label));
+ }
+ return section;
+}
 function packagePanel(p,display={}){
  const heading=add(el('div',undefined,'package-heading'),el('h2',(display.show_pkgnum?p.id+': ':'')+p.name),el('span',p.status,'package-status'));
  const meta=add(el('div',undefined,'package-meta'),heading);
@@ -128,6 +228,7 @@ function packagePanel(p,display={}){
  if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+packageDate(p.cancel_date,display),'muted'));
  const management=(p.management_actions||[]).filter(label=>label!=='Edit dates');
  if(management.length)meta.append(packageActionList(management,p));
+ if(p.edit)meta.append(packageEditControls(p,display));
  const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
  const panel=add(el('div',undefined,'panel package-row'),meta,packageTimeline(p,display),services);
  if(!p.service_definitions.length){services.append(el('p','No configured or provisioned services.','muted'));return panel}
@@ -215,7 +316,7 @@ function customerWorkspace(out,id,tab,response){
  else if(tab==='notes'){if(d.comments)add(out,add(el('div',undefined,'panel'),el('h2','Account comments'),el('div',d.comments,'note-text')));for(const n of d.notes)add(out,add(el('div',undefined,'panel'),el('h2',(n.sticky?'Pinned · ':'')+(n.class||'Customer note')),el('p',[dateText(n.date),n.author].filter(Boolean).join(' · '),'muted'),formattedNote(n.comments)));if(!d.notes.length&&!d.comments)out.append(el('p','No customer notes.','muted'))}
  else if(tab==='packages'||tab==='services'){
   const controls=el('div',undefined,'package-controls');
-  controls.append(el('p','Package and service modification actions are disabled in read-only mode.','muted'));
+  controls.append(el('p','Package editing forms are read-only previews. Saving and service modifications are disabled.','muted'));
   if(d.older_cancelled_count||showOlderPackages){
    const toggle=button((showOlderPackages?'Hide':'Show')+' older cancelled packages ('+d.older_cancelled_count+')',()=>{showOlderPackages=!showOlderPackages;render()});
    toggle.className='workspace-link';toggle.setAttribute('aria-expanded',String(showOlderPackages));controls.append(toggle);

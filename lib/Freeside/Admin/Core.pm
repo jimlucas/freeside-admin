@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use MIME::Base64 qw(decode_base64);
 use FS::UID qw(preuser_setup dbh);
-use FS::Record qw(qsearchs);
+use FS::Record qw(qsearch qsearchs);
 use FS::CurrentUser;
 use FS::cust_main;
 use FS::cust_pkg;
@@ -119,8 +119,24 @@ sub customer {
          %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum)},
          %{Freeside::Admin::Package::package_controls($_,$u,$future_target{$_->pkgnum})},
          %{Freeside::Admin::Package::package_history($_,\%by_id,$actor)},
-         dates=>Freeside::Admin::Package::package_dates($_) }
+         dates=>Freeside::Admin::Package::package_dates($_),
+         edit=>Freeside::Admin::Package::package_edit_data($_,$u,$conf,$future_target{$_->pkgnum}) }
     } @packages];
+    # Query shared dropdown choices once, only if a permitted visible
+    # package has the corresponding control. Never query unscoped sales.
+    my $options={};
+    if (grep { $_->{edit}{can_add_discount} } @{$out->{packages}}) {
+      $options->{discounts}=[map { +{id=>0+$_->discountnum,label=>$_->description} }
+        qsearch({table=>'discount',hashref=>{disabled=>''},order_by=>'ORDER BY discountnum'})];
+      $options->{custom_discount}=$u->access_right('Custom discount customer package')?1:0;
+      $options->{money_char}=$conf->config('money_char')||'$';
+    }
+    if (grep { $_->{edit}{can_change_salesperson} } @{$out->{packages}}) {
+      $options->{salespeople}=[map { +{id=>0+$_->salesnum,label=>$_->salesperson} }
+        qsearch({table=>'sales',hashref=>{disabled=>''},
+          extra_sql=>' AND '.$u->agentnums_sql,order_by=>'ORDER BY salesperson'})];
+    }
+    $out->{package_display}{edit_options}=$options;
   } else {
     $out->{packages}=[map { Freeside::Admin::Package::serialize($_) } @packages];
   }

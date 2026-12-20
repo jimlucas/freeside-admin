@@ -59,3 +59,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.14 (development)
 - Label the middle column Important dates and move the permission-gated Edit dates control into its header. History opens a native modal with only date changed, changed by and changed-from package. Resolve the audit username from the matching h_cust_pkg insert/transition snapshot, not a later unrelated edit; unknown when audit data is missing. Preserve scoped predecessor chain and read-only mutation controls. Runtime acceptance pending.
+
+## Unreleased (packages branch)
+- Add native-style read-only modal previews for package discounts, quantity, salesperson, invoice details and comments. Display existing active discount descriptions and remaining months, salesperson and existing details/comments in the left package column. Honor legacy package conditions, employee rights and global settings; all Save and Remove discount controls remain disabled. No mutation API, legacy page embedding, or schema changes. VERSION unchanged pending integration.

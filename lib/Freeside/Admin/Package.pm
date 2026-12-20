@@ -162,6 +162,54 @@ sub package_controls {
   return {lifecycle_actions=>\@lifecycle,management_actions=>\@management};
 }
 
+# Legacy package.html / status.html: package-specific management form data.
+# All flags are display permissions only; the new interface remains read-only.
+sub package_edit_data {
+  my ($p,$employee,$conf,$future_target)=@_;
+  my $definition=$p->part_pkg;
+  my $one_time=($definition->freq//'') eq '0';
+  my $cancel=$p->get('cancel');
+  my $supplemental=$p->main_pkgnum;
+  my $change=$employee->access_right('Change customer package');
+  my @discounts=$p->cust_pkg_discount_active;
+  my @invoice_details;
+  my @comments;
+  for my $detail ($p->cust_pkg_detail) {
+    push @invoice_details,$detail->detail if $detail->detailtype eq 'I';
+    push @comments,$detail->detail if $detail->detailtype eq 'C';
+  }
+  my $add_discount=0;
+  if ($employee->access_right('Discount customer package') && !@discounts) {
+    if ($one_time) {
+      $add_discount=!scalar($definition->part_pkg_discount);
+    } elsif (!$cancel && !$supplemental && !$future_target && $definition->can_discount) {
+      # section.html supplies part_pkg-term_discounts; package.html refers
+      # to term_discounts. Honor the actual global setting here.
+      $add_discount=!$conf->exists('part_pkg-term_discounts') || !scalar($definition->part_pkg_discount);
+    }
+  }
+  return {
+    definition_comment=>$definition->comment//'',
+    discounts=>[map {
+      my $discount=$_->discount;
+      my $remaining=$discount->months ? $discount->months-($_->months_used||0) : undef;
+      +{description=>$discount->description,
+        remaining_months=>defined($remaining)?0+sprintf('%.2f',$remaining):undef}
+    } @discounts],
+    invoice_details=>\@invoice_details,
+    comments=>\@comments,
+    salesperson=>$p->salesnum ? ($p->salesperson//'') : '',
+    salesnum=>0+($p->salesnum||0),
+    setup_only=>$one_time?1:0,
+    can_add_discount=>$add_discount?1:0,
+    can_remove_discount=>@discounts && $employee->access_right('Discount customer package')?1:0,
+    can_change_quantity=>$change && !$cancel && !$supplemental && !$one_time && $conf->exists('invoice-unitprice')?1:0,
+    can_change_salesperson=>$change && !$cancel && !$supplemental?1:0,
+    can_edit_invoice_details=>!$cancel && $employee->access_right('Edit customer package invoice details')?1:0,
+    can_edit_comments=>$employee->access_right('Edit customer package comments')?1:0,
+  };
+}
+
 sub package_dates {
   my ($p)=@_;
   my $def=$p->part_pkg;
