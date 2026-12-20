@@ -56,3 +56,6 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.13 (development)
 - Add middle package timeline column with order/setup/last bill/next bill, conditional lifecycle controls, and package change history. Honor global and employee cust_pkg-display_times and native prepaid/suspended billing labels/conditions. Change package, Edit dates, Customize and Modify one-time charge controls follow legacy rights and state in the left column. History expands scoped predecessor summaries including older hidden packages. Mutation controls remain disabled; no write endpoints. Runtime acceptance pending.
+
+## 0.2.14 (development)
+- Label the middle column Important dates and move the permission-gated Edit dates control into its header. History opens a native modal with only date changed, changed by and changed-from package. Resolve the audit username from the matching h_cust_pkg insert/transition snapshot, not a later unrelated edit; unknown when audit data is missing. Preserve scoped predecessor chain and read-only mutation controls. Runtime acceptance pending.

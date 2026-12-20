@@ -182,20 +182,53 @@ sub package_dates {
 # Follow the same change_pkgnum predecessor relation as old_cust_pkg, but
 # restrict it to the already scoped customer's complete package list.
 sub package_history {
-  my ($p,$by_id)=@_;
+  my ($p,$by_id,$actor)=@_;
   my %seen=($p->pkgnum=>1);
   my @history;
-  my $previous=$p->change_pkgnum;
+  my $current=$p;
+  my $previous=$current->change_pkgnum;
   while ($previous && !$seen{$previous}++ && $by_id->{$previous}) {
     my $old=$by_id->{$previous};
+    my $changed=0+($current->get('change_date')||0);
+    my $who=$actor && $changed ? $actor->($current,$old,$changed) : undef;
     push @history,{
       id=>0+$old->pkgnum,name=>$old->part_pkg->pkg_comment(nopartpkg=>1),
-      status=>$old->status,dates=>package_dates($old),
-      cancel_date=>0+($old->get('cancel')||0),
+      change_date=>$changed,changed_by=>defined($who)?"$who":'',
     };
-    $previous=$old->change_pkgnum;
+    $current=$old;
+    $previous=$current->change_pkgnum;
   }
   return {change_date=>0+($p->get('change_date')||0),history=>\@history};
+}
+
+# A package change creates a successor (insert) or replaces a scheduled
+# target. Use the matching after-state audit snapshot, and for replace_new
+# require its preceding replace_old snapshot to show a different transition.
+# This avoids attributing a later unrelated edit to the employee who changed
+# the package. Missing/partial audit records return no actor.
+sub change_actor {
+  my ($db,$custnum,$successor,$predecessor,$changed)=@_;
+  return unless $changed;
+  my ($user)=$db->selectrow_array(q{
+    WITH snapshots AS (
+      SELECT history_user,history_action,history_date,historynum,
+             change_pkgnum,change_date,
+             lag(history_action) OVER w AS prior_action,
+             lag(change_pkgnum) OVER w AS prior_pkgnum,
+             lag(change_date) OVER w AS prior_date
+      FROM h_cust_pkg
+      WHERE custnum=? AND pkgnum=?
+      WINDOW w AS (ORDER BY historynum)
+    )
+    SELECT history_user FROM snapshots
+    WHERE change_pkgnum=? AND change_date=? AND history_date>=change_date
+      AND (history_action='insert' OR
+           (history_action='replace_new' AND prior_action='replace_old'
+            AND (prior_pkgnum IS DISTINCT FROM change_pkgnum
+                 OR prior_date IS DISTINCT FROM change_date)))
+    ORDER BY history_date,historynum LIMIT 1
+  },undef,$custnum,$successor,$predecessor,$changed);
+  return $user;
 }
 
 sub serialize {

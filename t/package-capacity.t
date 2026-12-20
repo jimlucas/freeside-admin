@@ -251,4 +251,32 @@ is($hist->{change_date},150,'package change date');
 is_deeply([map {$_->{id}} @{$hist->{history}}],[100,99],'scoped predecessor chain and cycle protection');
 is($hist->{history}[0]{name},'Recurring','native predecessor label');
 is_deeply(Freeside::Admin::Package::package_history($tp,{})->{history},[],'unscoped predecessor never exposed');
+# The displayed date belongs to the successor transition, not the older
+# package's original setup/cancellation dates or a later edit.
+$prev->{change_date}=125;
+my @calls;
+$hist=Freeside::Admin::Package::package_history($tp,{100=>$prev,99=>$prev2,101=>$tp},sub {
+  my ($current,$old,$changed)=@_;
+  push @calls,[$current->pkgnum,$old->pkgnum,$changed];
+  return $current->pkgnum==101?'jane':undef;
+});
+is_deeply(\@calls,[[101,100,150],[100,99,125]],'audit callback receives correct successor and transition date');
+is_deeply($hist->{history},[
+  {id=>100,name=>'Recurring',change_date=>150,changed_by=>'jane'},
+  {id=>99,name=>'Recurring',change_date=>125,changed_by=>''},
+],'history includes exactly transition date, actor and predecessor identity');
+{ package TestAuditDB;
+  sub new { bless {user=>$_[1]},$_[0] }
+  sub selectrow_array {
+    my ($self,$sql,$attr,@bind)=@_;
+    $self->{sql}=$sql;$self->{bind}=\@bind;
+    return $self->{user};
+  }
+}
+my $audit=TestAuditDB->new('audit-user');
+is(Freeside::Admin::Package::change_actor($audit,42,101,100,150),'audit-user','native audit username returned');
+is_deeply($audit->{bind},[42,101,100,150],'audit query parameterizes scoped customer and transition');
+like($audit->{sql},qr/prior_action='replace_old'/,'scheduled changes require preceding before-state');
+like($audit->{sql},qr/prior_date IS DISTINCT FROM change_date/,'unrelated later updates excluded');
+is(Freeside::Admin::Package::change_actor(TestAuditDB->new(undef),42,101,100,150),undef,'missing audit evidence remains unknown');
 done_testing();

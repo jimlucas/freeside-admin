@@ -44,3 +44,6 @@ The Packages workspace now includes only the default service location and locati
 
 ### Package timeline (0.2.13)
 The middle package column shows Order, Setup, Last bill and Next bill (Renewed and Prepaid until for prepaid packages). Unrecorded or inapplicable dates show a dash; either the global or employee cust_pkg-display_times setting adds time. Lifecycle buttons appear according to legacy package status, package type, scheduled change, supplemental status and employee permissions. Change package, Edit dates, Customize and Modify one-time charge appear in package details where permitted. All mutation controls are disabled in read-only mode. When a package changed, the middle column shows the change date and predecessor; History can expand prior packages belonging to this customer, including older cancelled predecessors. Narrow screens stack the columns.
+
+### Important dates and history modal (0.2.14)
+Edit dates appears on the right of the Important dates heading when permitted. History opens a floating, read-only modal with Date changed, Changed by, and Changed from; each row describes a predecessor transition, most recent first. Changed by is the recorded history username (Unknown if the transition audit record is unavailable). Close the modal with Close or Escape. Modification controls remain disabled.

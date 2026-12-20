@@ -106,11 +106,19 @@ sub customer {
     } grep { $service_locations->{$_->locationnum} } $r->cust_location;
     $out->{package_display}{default_location}=$locations{$r->ship_locationnum||0}
       if $out->{package_display}{group_by_location};
+    my %actors;
+    my $actor=sub {
+      my ($current,$old,$date)=@_;
+      my $key=join(':',$current->pkgnum,$old->pkgnum,$date);
+      $actors{$key}=Freeside::Admin::Package::change_actor(dbh(),$allowed,$current->pkgnum,$old->pkgnum,$date)
+        unless exists $actors{$key};
+      return $actors{$key};
+    };
     $out->{packages}=[map {
       +{ %{Freeside::Admin::Package::serialize($_)},
          %{Freeside::Admin::Package::display_location($_->locationnum,\%locations,$r->ship_locationnum)},
          %{Freeside::Admin::Package::package_controls($_,$u,$future_target{$_->pkgnum})},
-         %{Freeside::Admin::Package::package_history($_,\%by_id)},
+         %{Freeside::Admin::Package::package_history($_,\%by_id,$actor)},
          dates=>Freeside::Admin::Package::package_dates($_) }
     } @packages];
   } else {

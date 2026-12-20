@@ -76,9 +76,31 @@ function packageActionList(labels,p){
  for(const label of labels||[])actions.append(serviceAction(label,'package #'+p.id));
  return actions;
 }
+function packageHistoryModal(p,display){
+ const dialog=el('dialog',undefined,'package-history-modal');
+ const heading=el('h2','Package history');
+ heading.id='package-history-title-'+p.id;
+ dialog.setAttribute('aria-labelledby',heading.id);
+ const close=el('button','Close','package-history-close');close.type='button';
+ close.addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+ const head=add(el('div',undefined,'package-history-modal-heading'),heading,close);
+ const table=el('table',undefined,'package-history-table'),thead=el('thead'),tr=el('tr'),body=el('tbody');
+ for(const label of ['Date changed','Changed by','Changed from']){
+  const th=el('th',label);th.scope='col';tr.append(th);
+ }
+ thead.append(tr);table.append(thead,body);
+ for(const old of p.history||[]){
+  body.append(add(el('tr'),el('td',packageDate(old.change_date,display)),el('td',old.changed_by||'Unknown'),el('td',old.id+': '+old.name)));
+ }
+ dialog.append(head,add(el('div',undefined,'workspace-table'),table));
+ return dialog;
+}
 function packageTimeline(p,display){
  const timeline=el('div',undefined,'package-timeline');
- timeline.append(packageDateRows(p.dates||{},display));
+ const header=add(el('div',undefined,'package-timeline-heading'),el('h3','Important dates'));
+ if(p.management_actions?.includes('Edit dates'))header.append(serviceAction('Edit dates','package #'+p.id));
+ timeline.append(header,packageDateRows(p.dates||{},display));
  if(p.lifecycle_actions?.length)timeline.append(packageActionList(p.lifecycle_actions,p));
  const history=p.history||[];
  if(p.change_date||history.length){
@@ -88,14 +110,11 @@ function packageTimeline(p,display){
   change.append(el('dt','Changed from'),el('dd',history.length?history[0].id+': '+history[0].name:'Not available'));
   timeline.append(change);
   if(history.length){
-   const disclosure=el('details',undefined,'package-history');
-   disclosure.append(el('summary','History'));
-   for(const old of history){
-    const item=add(el('div',undefined,'package-history-item'),el('strong',old.id+': '+old.name),el('div',old.status,'muted'),packageDateRows(old.dates||{},display));
-    if(old.cancel_date)item.append(el('div','Cancelled '+packageDate(old.cancel_date,display),'muted'));
-    disclosure.append(item);
-   }
-   timeline.append(disclosure);
+   const dialog=packageHistoryModal(p,display);
+   const open=el('button','History','package-history-open');open.type='button';
+   open.setAttribute('aria-haspopup','dialog');
+   open.addEventListener('click',()=>dialog.showModal());
+   timeline.append(open,dialog);
   }
  }
  return timeline;
@@ -107,7 +126,8 @@ function packagePanel(p,display={}){
  if(p.location_source==='default_service')meta.append(el('p','Using default service address (no assigned location)','muted'));
  if(p.quantity>1)meta.append(el('p','Package quantity: '+p.quantity,'muted'));
  if(p.cancelled&&p.cancel_date)meta.append(el('p','Cancelled '+packageDate(p.cancel_date,display),'muted'));
- if(p.management_actions?.length)meta.append(packageActionList(p.management_actions,p));
+ const management=(p.management_actions||[]).filter(label=>label!=='Edit dates');
+ if(management.length)meta.append(packageActionList(management,p));
  const services=add(el('div',undefined,'package-service-panel'),el('h3','Services'));
  const panel=add(el('div',undefined,'panel package-row'),meta,packageTimeline(p,display),services);
  if(!p.service_definitions.length){services.append(el('p','No configured or provisioned services.','muted'));return panel}
