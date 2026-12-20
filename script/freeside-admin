@@ -5,6 +5,7 @@ use Mojolicious::Lite;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Freeside::Admin::Core;
+use Freeside::Admin::Navigation;
 use Freeside::Admin::AdvancedSearch;
 use Freeside::Admin::Customer;
 my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
@@ -86,7 +87,7 @@ $api->post('/logout')->to(cb=>sub {
 $api->get('/profile')->to(cb=>sub {
   my $c=shift;
   my $u=$c->stash('employee');
-  $c->render(json=>{username=>$u->username,view_customer=>$u->access_right('View customer')?1:0});
+  $c->render(json=>{username=>$u->username,view_customer=>$u->access_right('View customer')?1:0,%{Freeside::Admin::Navigation::preferences($u,FS::Conf->new)}});
 });
 my $customer_api=$api->under(sub {
   my $c=shift;
