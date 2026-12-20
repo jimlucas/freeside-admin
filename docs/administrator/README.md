@@ -40,3 +40,7 @@ Native sources: view/cust_main/packages/status.html, package.html and section.ht
 
 ### History attribution (0.2.14)
 The package change modal uses the successor's change_date and change_pkgnum. It reads the native h_cust_pkg.history_user for an exact matching insert or a replace_new whose immediately preceding replace_old changed the transition fields, ordered by history_date/historynum. Both the predecessor and successor are resolved within the authorized customer's complete package list, and audit lookup restricts custnum and pkgnum. Missing transition evidence is reported as Unknown; do not infer an actor from order taker or subsequent edits. The global/employee cust_pkg-display_times and existing Edit dates rights continue to apply. No database writes.
+
+## Navigation preferences
+
+The authenticated employee's native Freeside `menu_position` option selects `top` (default) or `left`. Invalid values fall back to top. Change the preference in legacy Freeside; this application remains read-only. The profile endpoint refreshes the menu on navigation. Global `menu-prepend_links` entries are supported for HTTP(S) and root-relative URLs only; script URLs are intentionally excluded. The shared recursive menu currently exposes implemented customer routes using native access rights and existing API restrictions. Other legacy menu branches are not yet ported. No database changes are required.
