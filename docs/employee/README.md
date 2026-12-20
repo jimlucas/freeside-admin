@@ -47,3 +47,6 @@ The middle package column shows Order, Setup, Last bill and Next bill (Renewed a
 
 ### Important dates and history modal (0.2.14)
 Edit dates appears on the right of the Important dates heading when permitted. History opens a floating, read-only modal with Date changed, Changed by, and Changed from; each row describes a predecessor transition, most recent first. Changed by is the recorded history username (Unknown if the transition audit record is unavailable). Close the modal with Close or Escape. Modification controls remain disabled.
+
+### Package editing previews (unreleased, packages branch)
+Beneath the package management links, eligible packages show Add discount, Change quantity, Change salesperson, Add/Edit invoice details and Add/Edit comments. Existing discounts show their native description and remaining duration; Remove discount remains disabled. Existing salesperson, invoice details and comments appear alongside their controls. Open any available editing preview in a centered modal; use Close, Cancel or Escape to discard preview edits. The page stays on Packages and Save is disabled until the write-enabled phase. Available controls depend on your employee permissions, package state and global settings. No customer data is changed.
