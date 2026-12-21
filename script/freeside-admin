@@ -124,7 +124,7 @@ $customer_api->get('/advanced-customers')->to(cb=>sub {
 });
 $customer_api->get('/customers/:id/workspace/:tab')->to(cb=>sub {
   my $c=shift; my $tab=$c->stash('tab');
-  return $c->render(status=>404,json=>{error=>'Unknown workspace tab'}) unless $tab =~ /\A(?:overview|contacts|locations|notes|packages|services|billing|history)\z/;
+  return $c->render(status=>404,json=>{error=>'Unknown workspace tab'}) unless $tab =~ /\A(?:overview|locations|notes|packages|services|billing|history)\z/;
   my $show_key=($tab eq 'packages' || $tab eq 'services') ? 'show_old' : 'disabled';
   respond($c,sub { Freeside::Admin::Customer::workspace($c->stash('employee'),$c->stash('id'),$tab,scalar($c->param($show_key)//'') eq '1') });
 });

@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
+const server=fs.readFileSync(path.join(__dirname,'../script/freeside-admin'),'utf8');
+const customer=fs.readFileSync(path.join(__dirname,'../lib/Freeside/Admin/Customer.pm'),'utf8');
+assert(!app.includes("['overview','contacts','locations'"),'Contacts is absent from workspace tabs');
+assert(!app.includes("else if(tab==='contacts')"),'contact card page removed');
+assert(app.includes("requested==='contacts'?'overview'"),'old contact hash maps to Overview');
+for(const heading of ["'Name'","'Phone'","'Email'","'Self-service'","'Password'"])assert(app.includes(heading),'table includes '+heading);
+assert(app.includes("access.type='checkbox'"),'self-service uses checkbox');
+assert(app.includes("access.disabled=true"),'self-service checkbox is read-only');
+assert(app.includes("if(contact.selfservice){const change=serviceAction('Change password'"),'password control only exists for self-service contacts');
+assert(!server.includes('(?:overview|contacts|locations|notes|packages|services|billing|history)'),'Contacts API tab removed');
+assert(customer.includes('contacts=>$contacts->{contacts}'),'Overview response contains associated contacts');
+console.log('Customer Overview consolidation source tests passed');

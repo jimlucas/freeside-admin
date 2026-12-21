@@ -44,3 +44,9 @@ The package change modal uses the successor's change_date and change_pkgnum. It 
 ## Navigation preferences
 
 The authenticated employee's native Freeside `menu_position` option selects `top` (default) or `left`. Invalid values fall back to top. Change the preference in legacy Freeside; this application remains read-only. The profile endpoint refreshes the menu on navigation. Global `menu-prepend_links` entries are supported for HTTP(S) and root-relative URLs only; script URLs are intentionally excluded. The shared recursive menu currently exposes implemented customer routes using native access rights and existing API restrictions. Other legacy menu branches are not yet ported. No database changes are required.
+
+
+### Customer Overview consolidation (customer-overview branch, unreleased)
+Native references: Freeside 3.93 `view/cust_main/contacts_new.html`, `elements/change_password.html`, `misc/process/change-password.html`, and `FS::contact`. The Overview response now includes the scoped customer's native `cust_contact` associations; each contact retains its native contact ID, first/last display name, `contact_email`, `contact_phone`, and normalized `selfservice_access` state. Existing View customer and customer-agent scope checks occur before this data is read. No global configuration option or employee display preference controls the legacy secondary-contact table.
+
+The dedicated Contacts workspace route is removed; the browser maps an old Contacts hash route to Overview without requesting the removed endpoint. Password controls are display-only. The Freeside 3.93 contact password process does not perform an employee-right check or customer-agent scope validation, so this application must not call it. A future write-enabled implementation must add scoped server-side authorization and native password-policy validation before enabling Change password. No writes, schema changes, or read-only guard changes are included.
