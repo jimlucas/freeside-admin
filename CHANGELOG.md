@@ -59,3 +59,7 @@ User acceptance: Overview 6 pass; Contacts 5 pass, 1 N/A; Locations 9 pass; Note
 
 ## 0.2.14 (development)
 - Label the middle column Important dates and move the permission-gated Edit dates control into its header. History opens a native modal with only date changed, changed by and changed-from package. Resolve the audit username from the matching h_cust_pkg insert/transition snapshot, not a later unrelated edit; unknown when audit data is missing. Preserve scoped predecessor chain and read-only mutation controls. Runtime acceptance pending.
+
+
+## Unreleased (customer-overview branch)
+- Remove the dedicated customer Contacts tab and endpoint. Place additional contacts at the bottom of Overview in a compact Name, Phone, Email, Self-service and Password table. Preserve old Contacts bookmarks by mapping them to Overview. Self-service checkboxes and Change password controls are read-only; no mutation endpoint or schema change. VERSION unchanged pending integration.

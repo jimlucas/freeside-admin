@@ -22,7 +22,7 @@ Choose Advanced Customer Search beneath Customers. Fill one or more fields; all 
 Status and agent appear first. Matching method remains below address fields. Click Customer, Status or Balance in the results header to sort; click again to reverse direction. Results per page is beside Previous at the bottom. Changing sort or page size returns to page one.
 
 ## Customer workspace (0.2.6)
-Select a customer from search results. Overview shows account identity, contact and primary addresses. Contacts shows account phone/email and associated contacts with notification and self-service flags. Locations shows billing and default service side by side, additional enabled locations below, and a Show deactivated service addresses toggle. Enabled locations need not have a package. Notes shows comments and existing notes, including author, date and pinned state. Packages and Services retain basic summaries; Billing and History are planned. All tabs are read-only.
+Select a customer from search results. Overview shows account identity, the primary account contact, billing/default service addresses, and a compact table of additional contacts. The table shows name, phone, email and read-only self-service status; Change password is displayed but disabled for self-service contacts during the read-only phase. Locations shows billing and default service side by side, additional enabled locations below, and a Show deactivated service addresses toggle. Enabled locations need not have a package. Notes shows comments and existing notes, including author, date and pinned state. Packages and Services retain basic summaries; Billing and History are planned. All tabs are read-only.
 
 ### Workspace refinement
 Packages is the single customer tab for packages and their associated services. Packages with no services are explicitly identified. Notes preserve supported CKEditor formatting; unsafe content and external images are removed. Account comments remain plain text, matching legacy Freeside.
@@ -47,3 +47,7 @@ The middle package column shows Order, Setup, Last bill and Next bill (Renewed a
 
 ### Important dates and history modal (0.2.14)
 Edit dates appears on the right of the Important dates heading when permitted. History opens a floating, read-only modal with Date changed, Changed by, and Changed from; each row describes a predecessor transition, most recent first. Changed by is the recorded history username (Unknown if the transition audit record is unavailable). Close the modal with Close or Escape. Modification controls remain disabled.
+
+
+### Customer Overview consolidation (customer-overview branch, unreleased)
+The separate Contacts tab has been removed. Additional contacts now appear at the bottom of Overview in a compact table with Name, Phone, Email, Self-service and Password columns. Self-service is shown with a read-only checkbox. Change password appears only for enabled contacts and remains disabled until a secure, explicitly approved write workflow is implemented. Existing `#customer/<number>/contacts` bookmarks open Overview.

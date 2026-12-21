@@ -32,3 +32,5 @@ body[data-menu-position=top] #main-navigation .menu-children{position:absolute;t
 body[data-menu-position=top] #main-navigation .menu-children .menu-children{top:0;left:100%}
 body.collapsed #sidebar{display:none}
 @media(max-width:760px){body[data-menu-position=top] #main-navigation .menu-children{position:static;min-width:0;box-shadow:none}body[data-menu-position=top] #main-navigation{width:100%;align-items:flex-start}}
+
+.secondary-contact-table th,.secondary-contact-table td{white-space:normal;vertical-align:middle}.secondary-contact-selfservice{text-align:center}.secondary-contact-selfservice input{width:auto;margin:0}.secondary-contact-action .service-action{margin:0;white-space:nowrap}.secondary-contact-password{border:0;background:transparent;padding:0;text-decoration:underline}.secondary-contact-password:disabled{color:var(--muted);cursor:not-allowed}@media(max-width:700px){.secondary-contact-table{min-width:620px}}

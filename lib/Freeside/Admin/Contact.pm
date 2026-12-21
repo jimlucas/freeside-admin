@@ -11,7 +11,7 @@ sub contacts {
   for my $c ($r->cust_contact) {
     my @emails=map { $_->emailaddress } $c->contact_email;
     my @phones=map { +{number=>$_->phonenum,countrycode=>$_->countrycode,extension=>$_->extension} } $c->contact_phone;
-    push @contacts,{name=>$c->firstlast,class=>$c->contact_classname,emails=>\@emails,phones=>\@phones,selfservice=>($c->selfservice_access||'') eq 'Y'?1:0,invoice=>(grep {$invoice{lc($_)}} @emails)?1:0,message=>undef};
+    push @contacts,{id=>0+$c->contactnum,name=>$c->firstlast,class=>$c->contact_classname,emails=>\@emails,phones=>\@phones,selfservice=>($c->selfservice_access||'') eq 'Y'?1:0,invoice=>(grep {$invoice{lc($_)}} @emails)?1:0,message=>undef};
   }
   return {contacts=>\@contacts,account=>{name=>$r->contact,phones=>[map {+{type=>$_,number=>$r->get($_)}} grep {$r->get($_)} qw(daytime night mobile fax)],emails=>[$r->invoicing_list_emailonly]}};
 }
