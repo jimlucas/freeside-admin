@@ -4,7 +4,7 @@ use warnings;
 
 # Freeside 3: httemplate/pref/pref.html and elements/menu.html.
 sub preferences {
-  my ($u,$conf)=@_;
+  my ($u,$conf,$reports)=@_;
   my $position=$u->option('menu_position') || 'top';
   $position='top' unless $position eq 'left' || $position eq 'top';
   my @menu;
@@ -18,15 +18,10 @@ sub preferences {
   }
   if ($u->access_right('View customer')) {
     push @menu,{label=>'Billing Main',url=>'#dashboard'};
-    my @customers;
-    push @customers,{label=>'List customers',url=>'#customers'}
+    push @menu,{label=>'Customers',url=>'#customers'}
       if $u->access_right('List all customers');
-    push @customers,{label=>'Advanced customer reports',url=>'#advanced-customers'}
-      if $u->access_right('Advanced customer search')
-      && ($u->access_right('List customers') || $u->access_right('List all customers'));
-    push @menu,{label=>'Reports',children=>[{label=>'Customers',children=>\@customers}]}
-      if @customers;
   }
+  push @menu,$reports if $reports;
   return {menu_position=>$position,menu=>\@menu};
 }
 1;

@@ -14,7 +14,12 @@ $u->{position}='invalid';
 is(Freeside::Admin::Navigation::preferences($u,$c)->{menu_position},'top','invalid fallback');
 is_deeply(Freeside::Admin::Navigation::preferences($u,$c)->{menu},[],'no customer permission');
 $u->{rights}={'View customer'=>1,'List all customers'=>1,'Advanced customer search'=>1};
-is(scalar @{Freeside::Admin::Navigation::preferences($u,$c)->{menu}[1]{children}[0]{children}},2,'nested authorized reports');
+my $reports={label=>'Reports',children=>[{label=>'Customers',children=>[{label=>'Advanced customer reports',url=>'#advanced-customers'}]}]};
+is_deeply(Freeside::Admin::Navigation::preferences($u,$c,$reports)->{menu},[
+ {label=>'Billing Main',url=>'#dashboard'},{label=>'Customers',url=>'#customers'},$reports
+],'customer navigation and supplied report tree');
+my $report_only=bless {rights=>{}},'LocalUser';
+is_deeply(Freeside::Admin::Navigation::preferences($report_only,$c,$reports)->{menu},[$reports],'reports independent of customer rights');
 $c->{links}="https://example.org Example\njavascript:alert(1) Unsafe";
 is(Freeside::Admin::Navigation::preferences($u,$c)->{menu}[0]{label},'Example','configured link first');
 is(scalar @{Freeside::Admin::Navigation::preferences($u,$c)->{menu}},3,'script link excluded');

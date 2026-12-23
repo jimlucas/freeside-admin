@@ -47,3 +47,11 @@ The middle package column shows Order, Setup, Last bill and Next bill (Renewed a
 
 ### Important dates and history modal (0.2.14)
 Edit dates appears on the right of the Important dates heading when permitted. History opens a floating, read-only modal with Date changed, Changed by, and Changed from; each row describes a predecessor transition, most recent first. Changed by is the recorded history username (Unknown if the transition audit record is unavailable). Close the modal with Close or Escape. Modification controls remain disabled.
+
+## Reports workspace (0.2.15 candidate)
+
+Select **Reports** in the main sidebar. Categories follow the legacy Freeside report menu. Search the catalog or filter by availability. Native screens have an initial report form; related screens open existing Admin functionality; not-yet-ported reports explain their status. Your native employee rights and global Freeside configuration determine which entries appear.
+
+Choose filters, then **Run report**. Click column headers to sort, select a page size and use Previous/Next. Totals (where supported) cover all matching rows rather than just the current page. Customer numbers link to the customer workspace only when your employee account has View customer. Period reports offer a chart and their exact values in a table. **Export CSV** downloads up to 10,000 matching rows with the current filters and sorting; if more match, narrow your filters and rerun. Date filters include both selected days in the server's local reporting timezone. For period reports monthly ranges cover whole calendar months.
+
+This is a read-only development branch. Reports do not execute SQL submitted by employees; they do not process payments, resend invoices, modify data or manage saved searches. Some legacy reports and filters are still unported. See the administrator matrix before treating any native result as a replacement for legacy reports.

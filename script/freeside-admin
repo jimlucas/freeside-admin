@@ -5,9 +5,10 @@ use Mojolicious::Lite;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Freeside::Admin::Core;
-use Freeside::Admin::Navigation;
 use Freeside::Admin::AdvancedSearch;
 use Freeside::Admin::Customer;
+use Freeside::Admin::Reports;
+use Freeside::Admin::Navigation;
 my $mode = $ENV{FREESIDE_ADMIN_AUTH} // 'apache';
 die 'Invalid authentication mode' unless $mode eq 'apache' || $mode eq 'internal';
 my $proxy_secret = $ENV{FREESIDE_ADMIN_PROXY_SECRET} // '';
@@ -87,7 +88,12 @@ $api->post('/logout')->to(cb=>sub {
 $api->get('/profile')->to(cb=>sub {
   my $c=shift;
   my $u=$c->stash('employee');
-  $c->render(json=>{username=>$u->username,view_customer=>$u->access_right('View customer')?1:0,%{Freeside::Admin::Navigation::preferences($u,FS::Conf->new)}});
+  respond($c,sub {
+    my $conf=FS::Conf->new;
+    my $reports=Freeside::Admin::ReportsCatalog::navigation(Freeside::Admin::Reports::entries($u,$conf));
+    return {username=>$u->username,view_customer=>$u->access_right('View customer')?1:0,
+      %{Freeside::Admin::Navigation::preferences($u,$conf,$reports)}};
+  });
 });
 my $customer_api=$api->under(sub {
   my $c=shift;
@@ -127,5 +133,36 @@ $customer_api->get('/customers/:id/workspace/:tab')->to(cb=>sub {
   return $c->render(status=>404,json=>{error=>'Unknown workspace tab'}) unless $tab =~ /\A(?:overview|contacts|locations|notes|packages|services|billing|history)\z/;
   my $show_key=($tab eq 'packages' || $tab eq 'services') ? 'show_old' : 'disabled';
   respond($c,sub { Freeside::Admin::Customer::workspace($c->stash('employee'),$c->stash('id'),$tab,scalar($c->param($show_key)//'') eq '1') });
+});
+# Report permissions are independent of View customer; the native report
+# allowlist checks each right/configuration on catalog, form and run requests.
+$api->get('/reports')->to(cb=>sub {
+  my $c=shift;
+  respond($c,sub { Freeside::Admin::Reports::entries($c->stash('employee'),FS::Conf->new) });
+});
+$api->get('/reports/:id')->to(cb=>sub {
+  my $c=shift;
+  my $d=eval { Freeside::Admin::Reports::definition($c->stash('employee'),FS::Conf->new,$c->stash('id')) };
+  if ($@) {
+    $c->app->log->error('Report definition failed: '.$@);
+    return $c->render(status=>500,json=>{error=>'Report definition unavailable; check service logs'});
+  }
+  return $c->render(status=>403,json=>{error=>'Report unavailable or permission denied'}) unless $d;
+  $c->render(json=>$d);
+});
+$api->get('/reports/:id/run')->to(cb=>sub {
+  my $c=shift;
+  my $u=$c->stash('employee');
+  my %p=map { $_=>scalar($c->param($_)//'') } grep { /\A[a-zA-Z0-9_]{1,64}\z/ } keys %{$c->req->query_params->to_hash};
+  # Read only scalar filters. Report module chooses the exact accepted
+  # fields, validates all values, and never accepts SQL or arbitrary paths.
+  my $d=eval { Freeside::Admin::Reports::run($u,FS::Conf->new,$c->stash('id'),\%p) };
+  if (my $e=$@) {
+    return $c->render(status=>400,json=>{error=>$1}) if $e =~ /\AREPORT_INPUT: ([^\n]+)/;
+    $c->app->log->error('Report read failed: '.$e);
+    return $c->render(status=>500,json=>{error=>'Report query failed; check service logs'});
+  }
+  return $c->render(status=>403,json=>{error=>'Report unavailable or permission denied'}) unless $d;
+  $c->render(json=>$d);
 });
 app->start;
